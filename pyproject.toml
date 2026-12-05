@@ -59,3 +59,6 @@ py-modules = [
 dev = [
     "nbstripout>=0.9.1",
 ]
+
+[project.scripts]
+detector-server = "flower_classifier:run_api"
