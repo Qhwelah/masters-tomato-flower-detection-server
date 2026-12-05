@@ -36,7 +36,10 @@ dependencies = [
     "jupyterlab",
     "notebook",
     "ipykernel",
-    "ipywidgets"
+    "ipywidgets",
+
+    # FastAPI Server
+    "fastapi[standard]"
 ]
 
 [build-system]
