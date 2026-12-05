@@ -3,22 +3,57 @@ from typing import List
 import logging
 
 from flower_classifier.config_IO import MODELS_DIRECTORY
+from flower_classifier.state import active_model
 
 logger = logging.getLogger(f"flower_classifier.{__name__}")
 app = FastAPI()
 
 # Load the specified model.pt file
-@app.post("/load-yolo-model")
-def post_mean(which_model: str):
+@app.post(
+    "/load-yolo-model",
+    operation_id="load_yolo_model",
+    summary="Load specified YOLO model in the server.",
+    description=(
+        "Find the specified YOLO model on the server device, and load it "
+        "and its respective weights into running memory. This prepares the "
+        "server to classify images sent to it using other API endpoints. "
+        "Returns the exact file name of the .pt file, if it was found. "
+    )
+)
+def post_load_yolo_model(which_model: str):
     """
     If the model exists, initialize it and return the exact file name.
     """
 
     # find model
     file_name: str|None = None
-    #file_name = get_model_from_name(which_model) 
+    #active_model = get_model_from_name(which_model) 
+
 
     return {
         "model_found": True if file_name is not None else False,
         "model_file": file_name,
+        "active_model": active_model
+    }
+
+
+@app.post(
+    "/classify-image",
+    operation_id="classify_image",
+    summary="Run the currently loaded YOLO model on this sent image.",
+    description=(
+        "Upon receiving the send image, this server will run the currently "
+        "initialized YOLO model version's detection process on the image, "
+        "create a txt file containing the detection results, and return the "
+        "data to this API call. Returned results will also include elapsed "
+        "inference latency time."
+    )
+)
+def post_classify_image(image_as_string: str):
+    detection_result, detection_latency = run_detection_on_image(image_as_string)
+
+    return {
+        "detection_result": detection_result,
+        "inference_latency": detection_latency,
+        "active_model": active_model
     }
