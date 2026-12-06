@@ -9,6 +9,22 @@ import flower_classifier.state as state
 logger = logging.getLogger(f"flower_classifier.{__name__}")
 app = FastAPI()
 
+
+@app.get(
+    "/get-active-model",
+    operation_id="get_active_model",
+    summary="Returns the YOLO model currently active.",
+    description=(
+        "This server will only have one YOLO model active at a time. "
+        "This API endpoint checks the current state of the server to see "
+        "which one is active and returns its file name."
+    )
+)
+def get_active_model():
+    logger.info(f"active model: {state.active_model}")
+    return {"active_model": state.active_model}
+
+
 # Load the specified model.pt file
 @app.post(
     "/load-yolo-model",
