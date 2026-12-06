@@ -1,3 +1,7 @@
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-active_model: Path = Path("")
+if TYPE_CHECKING:
+    from ultralytics import YOLO
+
+active_model: str | None = None
+loaded_model: "YOLO | None" = None

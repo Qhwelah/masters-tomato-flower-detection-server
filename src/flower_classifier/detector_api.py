@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from flower_classifier.detector_server import run_detection_on_image
+from flower_classifier.detector_server import load_model, run_detection_on_image
 import flower_classifier.state as state
 
 logger = logging.getLogger(f"flower_classifier.{__name__}")
@@ -42,13 +42,10 @@ def post_load_yolo_model(which_model: str):
     If the model exists, initialize it and return the exact file name.
     """
 
-    # find model
-    file_name: str|None = None
-    #active_model = get_model_from_name(which_model) 
-
+    file_name = load_model(which_model)
 
     return {
-        "model_found": True if file_name is not None else False,
+        "model_found": file_name is not None,
         "model_file": file_name,
         "active_model": state.active_model
     }
