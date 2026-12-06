@@ -24,17 +24,22 @@ def _collect_responses(
     log: TextIO,
 ) -> None:
     """Upload images one at a time and save predictions, labels, and timings."""
+    
     labels_dir = output_dir / "labels"
     predictions_dir = output_dir / "predictions"
     responses_dir = output_dir / "responses"
     labels_dir.mkdir()
     responses_dir.mkdir()
     run_configuration = None
+
+    CLASSIFY_ENDPOINT = "/classify-image"
+
     for image in images:
+        # Send the image to the API and record the response
         try:
             with image.open("rb") as upload:
                 start = perf_counter()
-                response = client.post("/classify-image", files={"image": (image.name, upload)})
+                response = client.post(CLASSIFY_ENDPOINT, files={"image": (image.name, upload)})
                 round_trip_ms = (perf_counter() - start) * 1000
             response.raise_for_status()
         except httpx.HTTPError as exc:
@@ -48,6 +53,7 @@ def _collect_responses(
         elif configuration != run_configuration:
             raise RuntimeError(f"Server model or evaluation parameters changed at {image.name}.")
 
+        # Save response to test file for later
         save_detection_response(image, payload, predictions_dir)
         print(f"{image.name}: received in {round_trip_ms:.3f} ms", file=log, flush=True)
         label_name = f"{image.stem}.txt"
