@@ -1,8 +1,9 @@
 """Send a test split to the detector server and score the saved responses."""
 
 import argparse
-import yaml
 from pathlib import Path
+
+import yaml
 
 from flower_classifier.config_IO import load_class_names
 from flower_classifier.config_IO.project_paths import (
@@ -11,7 +12,7 @@ from flower_classifier.config_IO.project_paths import (
     TEST_DATASET_DIRECTORY,
 )
 from flower_classifier.detector_client import run_client_evaluation
-from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS, EvaluationParameters
+from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS
 
 
 def main() -> None:
@@ -28,25 +29,14 @@ def main() -> None:
         "output_dir", nargs="?", type=Path,
         help=f"New evaluation run directory (default: a numbered, timestamped folder under {CLIENT_RESULTS_DIRECTORY})",
     )
-    parser.add_argument("--data-yaml", type=Path, default=DATASET_CONFIG_PATH,
-                        help="Dataset YAML for class names (default: %(default)s)")
-    parser.add_argument("--names", nargs="+", help="Override class names in YOLO class ID order")
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
-    parser.add_argument("--workers", type=int, default=DEFAULT_EVALUATION_PARAMETERS.workers)
-    parser.add_argument("--batch", type=int, default=DEFAULT_EVALUATION_PARAMETERS.batch)
-    parser.add_argument("--device", default=DEFAULT_EVALUATION_PARAMETERS.device,
-                        help="Server inference device, for example cpu or 0 (default: auto)")
     args = parser.parse_args()
-    try:
-        parameters = EvaluationParameters(workers=args.workers, batch=args.batch, device=args.device)
-    except ValueError as exc:
-        parser.error(str(exc))
 
     # Run detector evaluation through the API server
     try:
-        names = args.names if args.names is not None else load_class_names(args.data_yaml)
+        names = load_class_names(DATASET_CONFIG_PATH)
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        parser.error(f"Could not read class names from {args.data_yaml}: {exc}")
+        parser.error(f"Could not read class names from {DATASET_CONFIG_PATH}: {exc}")
 
     # Run metric evaluations and save reports to target directory
     run_client_evaluation(
@@ -55,7 +45,7 @@ def main() -> None:
         output_dir=args.output_dir,
         names=names,
         timeout=args.timeout,
-        parameters=parameters,
+        parameters=DEFAULT_EVALUATION_PARAMETERS,
     )
 
 
