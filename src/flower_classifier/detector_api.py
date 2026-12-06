@@ -5,12 +5,13 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from flower_classifier.detector_server import (
     NoModelLoadedError,
+    get_active_model as retrieve_active_model,
     load_model,
     run_detection_on_image,
 )
 import flower_classifier.state as state
 
-logger = logging.getLogger(f"flower_classifier.{__name__}")
+logger = logging.getLogger(__name__)
 app = FastAPI()
 
 
@@ -25,8 +26,7 @@ app = FastAPI()
     )
 )
 def get_active_model():
-    logger.info(f"active model: {state.active_model}")
-    return {"active_model": state.active_model}
+    return {"active_model": retrieve_active_model()}
 
 
 # Load the specified model.pt file
@@ -71,6 +71,7 @@ def post_classify_image(image: UploadFile):
         with Image.open(image.file) as uploaded_image:
             rgb_image = ImageOps.exif_transpose(uploaded_image).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        logger.debug("Image classification rejected during decoding: %s", type(exc).__name__)
         raise HTTPException(
             status_code=400, detail="Could not decode the uploaded image."
         ) from exc
