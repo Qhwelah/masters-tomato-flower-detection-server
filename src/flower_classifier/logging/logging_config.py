@@ -25,8 +25,11 @@ def setup_logging(log_file: str|None = None) -> logging.Logger:
     logger.setLevel(logging.DEBUG)
     logger.propagate = False
 
-    # Prevent duplicate handlers in Jupyter if re-running cells
-    logger.handlers.clear()
+    # Detach the previous run's handlers from both loggers.
+    for handler in logger.handlers[:]:
+        logger.removeHandler(handler)
+        YOLO_LOGGER.removeHandler(handler)
+        handler.close()
 
     # File handler: overwrite each run
     file_handler = logging.FileHandler(log_file, mode='w', encoding='utf-8')
