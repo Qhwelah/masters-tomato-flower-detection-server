@@ -1,6 +1,6 @@
 [project]
 name = "flower-classifier"
-version = "0.2.0"
+version = "0.3.0"
 description = "YOLO-based flower classification with XAI"
 authors = [{ name = "qhwelah" }]
 requires-python = ">=3.10"
@@ -36,7 +36,10 @@ dependencies = [
     "jupyterlab",
     "notebook",
     "ipykernel",
-    "ipywidgets"
+    "ipywidgets",
+
+    # FastAPI Server
+    "fastapi[standard]"
 ]
 
 [build-system]
@@ -56,3 +59,6 @@ py-modules = [
 dev = [
     "nbstripout>=0.9.1",
 ]
+
+[project.scripts]
+detector-server = "flower_classifier:run_api"
