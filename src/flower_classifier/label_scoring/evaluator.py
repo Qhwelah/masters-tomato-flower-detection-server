@@ -30,13 +30,15 @@ class TextDetectionEvaluator:
         names: Mapping[int, str] | Sequence[str],
         *,
         allow_missing_labels: bool = False,
+        labels_dir: str | Path | None = None,
     ) -> None:
         self._names = dict(names) if isinstance(names, Mapping) else dict(enumerate(names))
         if not self._names or isinstance(names, str):
             raise ValueError("Provide the dataset class names.")
         test_dir = Path(test_dir)
         images_dir = test_dir / "images"
-        labels_dir = test_dir / "labels"
+        labels_dir = Path(labels_dir) if labels_dir is not None else test_dir / "labels"
+        self._images_dir = images_dir
         self.images = tuple(
             sorted(
                 path for path in images_dir.iterdir()
@@ -90,7 +92,7 @@ class TextDetectionEvaluator:
 
         # Use the same pixel coordinate system for IoU as the exported boxes.
         # The evaluator only needs image dimensions, so it never decodes pixels.
-        image_path = label.parent.parent / "images" / image_name
+        image_path = self._images_dir / image_name
         with Image.open(image_path) as image:
             width, height = exif_size(image)
         scale = torch.tensor([width, height, width, height])
@@ -130,9 +132,12 @@ def evaluate_saved_predictions(
     *,
     allow_missing_labels: bool = False,
     missing_predictions_are_empty: bool = False,
+    labels_dir: str | Path | None = None,
 ) -> DetMetrics:
     """Replay one TXT per image. Opt in to omitted files for validator exports."""
-    evaluator = TextDetectionEvaluator(test_dir, names, allow_missing_labels=allow_missing_labels)
+    evaluator = TextDetectionEvaluator(
+        test_dir, names, allow_missing_labels=allow_missing_labels, labels_dir=labels_dir
+    )
     predictions_dir = Path(predictions_dir)
     if not predictions_dir.is_dir():
         raise NotADirectoryError(predictions_dir)

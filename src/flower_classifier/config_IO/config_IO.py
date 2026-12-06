@@ -3,7 +3,9 @@ import json
 import logging
 import re
 
-from .project_paths import PROJECT_ROOT
+import yaml
+
+from .project_paths import DATASET_CONFIG_PATH, PROJECT_ROOT
 
 
 logger = logging.getLogger(f"flower_classifier.{__name__}")
@@ -29,6 +31,23 @@ def load_json_config(file_path: str | Path = DEFAULT_LOCATION) -> dict:
     logger.info(f"DONE! Loaded config from {file_path}")
     logger.info(f"Loaded config set: \n{json.dumps(config, indent=4)}")
     return config
+
+
+def load_class_names(path: str | Path = DATASET_CONFIG_PATH) -> list[str] | dict[int, str]:
+    """Read the YOLO class names from the dataset configuration."""
+    config = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    names = config.get("names") if isinstance(config, dict) else None
+    if isinstance(names, dict):
+        if any(type(class_id) is not int or class_id < 0 for class_id in names):
+            raise ValueError("The names mapping must use nonnegative integer class IDs.")
+        values = names.values()
+    elif isinstance(names, list):
+        values = names
+    else:
+        raise ValueError("Expected names as a list or class-ID mapping.")
+    if not values or any(not isinstance(name, str) or not name.strip() for name in values):
+        raise ValueError("Expected at least one nonempty class name.")
+    return names
 
 
 def make_YOLO_config(file_path: str | Path = DEFAULT_LOCATION):

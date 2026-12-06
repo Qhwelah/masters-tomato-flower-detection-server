@@ -1,6 +1,6 @@
 [project]
 name = "flower-classifier"
-version = "0.3.0"
+version = "0.3.1"
 description = "YOLO-based flower classification with XAI"
 authors = [{ name = "qhwelah" }]
 requires-python = ">=3.10"
