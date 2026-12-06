@@ -1,6 +1,9 @@
-"""Inference settings for the remote evaluation run."""
+"""Shared prediction settings for checkpoint validation and remote evaluation."""
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+TEST_IMAGE_SIZE = 640
 
 
 class EvaluationParameters(BaseModel):
@@ -8,7 +11,7 @@ class EvaluationParameters(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    imgsz: int = Field(default=640, gt=0)
+    imgsz: int = Field(default=TEST_IMAGE_SIZE, gt=0)
     conf: float = Field(default=0.001, ge=0, le=1)
     iou: float = Field(default=0.7, ge=0, le=1)
     max_det: int = Field(default=300, gt=0)

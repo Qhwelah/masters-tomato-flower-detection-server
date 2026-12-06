@@ -8,6 +8,8 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from flower_classifier.evaluation_parameters import TEST_IMAGE_SIZE, EvaluationParameters
+
 logger = logging.getLogger(__name__)
 
 
@@ -44,7 +46,7 @@ def evaluate_best_checkpoints(
     *,
     batch: int = 16,
     device: str | int | None = None,
-    imgsz: int = 640,
+    imgsz: int = TEST_IMAGE_SIZE,
     workers: int = 8,
 ) -> list[dict]:
     """Test immediate exp_* runs only; save a fresh report directory per call.
@@ -59,6 +61,7 @@ def evaluate_best_checkpoints(
     import yaml
     from ultralytics import YOLO
 
+    prediction_settings = EvaluationParameters(imgsz=imgsz).model_dump()
     runs_dir = Path(runs_dir).expanduser().resolve()
     data_yaml = Path(data_yaml).expanduser().resolve()
     if not runs_dir.is_dir():
@@ -99,10 +102,10 @@ def evaluate_best_checkpoints(
                 continue
             model = YOLO(str(checkpoint))
             settings = dict(
-                data=str(data_yaml), split="test", batch=batch, imgsz=imgsz,
+                data=str(data_yaml), split="test", batch=batch,
                 device=device, workers=workers, project=str(output_dir),
                 name=run.name, exist_ok=False, plots=True, save_json=False,
-                conf=0.001, iou=0.7, augment=False, half=False,
+                **prediction_settings,
             )
             metrics = model.val(**settings)
             aggregate = {key: float(value) for key, value in metrics.results_dict.items()}
