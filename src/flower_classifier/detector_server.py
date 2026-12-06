@@ -3,7 +3,8 @@ from typing import List
 import logging
 
 from flower_classifier.config_IO import MODELS_DIRECTORY
-from flower_classifier.state import active_model
+from flower_classifier.detector_server import run_detection_on_image
+import flower_classifier.state as state
 
 logger = logging.getLogger(f"flower_classifier.{__name__}")
 app = FastAPI()
@@ -33,7 +34,7 @@ def post_load_yolo_model(which_model: str):
     return {
         "model_found": True if file_name is not None else False,
         "model_file": file_name,
-        "active_model": active_model
+        "active_model": state.active_model
     }
 
 
@@ -55,5 +56,5 @@ def post_classify_image(image_as_string: str):
     return {
         "detection_result": detection_result,
         "inference_latency": detection_latency,
-        "active_model": active_model
+        "active_model": state.active_model
     }
