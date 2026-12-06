@@ -15,6 +15,7 @@ from flower_classifier.label_scoring import TextDetectionEvaluator
 from flower_classifier.logging import setup_logging
 
 from .artifacts import create_run_directory, save_detection_response
+from .reporting import write_evaluation_report
 
 
 logger = logging.getLogger(__name__)
@@ -122,9 +123,10 @@ def run_client_evaluation(
             evaluator.add_prediction(image.name, prediction.read_text(encoding="utf-8"))
 
         # Compute and save metrics for the full test split.
-        metrics = {name: float(value) for name, value in evaluator.compute().results_dict.items()}
-        (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-        logger.info("Scoring complete. See metrics.json.")
+        results = evaluator.compute()
+        metrics = {name: float(value) for name, value in results.results_dict.items()}
+        report = write_evaluation_report(output_dir, metrics, results.box.image_metrics)
+        logger.info("Scoring complete. Report saved to %s", report)
         return metrics
 
     except Exception:

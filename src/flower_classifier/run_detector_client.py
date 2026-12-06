@@ -1,7 +1,6 @@
 """Send a test split to the detector server and score the saved responses."""
 
 import argparse
-import json
 import yaml
 from pathlib import Path
 
@@ -15,7 +14,7 @@ from flower_classifier.detector_client import run_client_evaluation
 
 
 def main() -> None:
-    """Parse CLI arguments, run the evaluation, and print the metrics."""
+    """Parse CLI arguments, run the evaluation, and save its report."""
 
     # Process all script arguments
     parser = argparse.ArgumentParser(description=__doc__)
@@ -39,12 +38,15 @@ def main() -> None:
         names = args.names if args.names is not None else load_class_names(args.data_yaml)
     except (OSError, ValueError, yaml.YAMLError) as exc:
         parser.error(f"Could not read class names from {args.data_yaml}: {exc}")
-    metrics = run_client_evaluation(
-        args.server_url, args.test_dir, args.output_dir, names, timeout=args.timeout
-    )
 
-    # Write performance metrics
-    print(json.dumps(metrics, indent=2))
+    # Run metric evaluations and save reports to target directory
+    run_client_evaluation(
+        server_url=args.server_url,
+        test_dir=args.test_dir,
+        output_dir=args.output_dir,
+        names=names,
+        timeout=args.timeout
+    )
 
 
 if __name__ == "__main__":
