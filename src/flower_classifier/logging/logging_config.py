@@ -4,14 +4,6 @@ from pathlib import Path
 from ultralytics.utils import LOGGER as YOLO_LOGGER
 from flower_classifier.config_IO import PROJECT_ROOT, LOG_FILE_ROOT
 
-# path = Path(__file__).resolve().parent
-# while path.name != "src" and path != path.parent:
-#     path = path.parent
-# # logger.info(f"Path to project parent directory: '{path}'")
-# PROJECT_ROOT = path
-# LOG_FILE_ROOT = PROJECT_ROOT / "logs"
-
-# LOG_FILE_ROOT = Path(__file__).resolve().parent
 BASE_LOGGER_NAME = "flower_classifier"
 
 def setup_logging(log_file: str|None = None) -> logging.Logger:
