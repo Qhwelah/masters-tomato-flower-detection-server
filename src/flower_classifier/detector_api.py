@@ -1,8 +1,8 @@
-from fastapi import FastAPI
-from typing import List
 import logging
 
-from flower_classifier.config_IO import MODELS_DIRECTORY
+from fastapi import FastAPI, HTTPException, UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+
 from flower_classifier.detector_server import run_detection_on_image
 import flower_classifier.state as state
 
@@ -57,17 +57,23 @@ def post_load_yolo_model(which_model: str):
 @app.post(
     "/classify-image",
     operation_id="classify_image",
-    summary="Run the currently loaded YOLO model on this sent image.",
+    summary="Run detection on an uploaded image.",
     description=(
-        "Upon receiving the send image, this server will run the currently "
-        "initialized YOLO model version's detection process on the image, "
-        "create a txt file containing the detection results, and return the "
-        "data to this API call. Returned results will also include elapsed "
-        "inference latency time."
+        "Upload a file in the multipart form field 'image'. The response "
+        "includes the detection result, inference latency, and active model."
     )
 )
-def post_classify_image(image_as_string: str):
-    detection_result, detection_latency = run_detection_on_image(image_as_string)
+def post_classify_image(image: UploadFile):
+    try:
+        with Image.open(image.file) as uploaded_image:
+            rgb_image = ImageOps.exif_transpose(uploaded_image).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise HTTPException(
+            status_code=400, detail="Could not decode the uploaded image."
+        ) from exc
+
+    with rgb_image:
+        detection_result, detection_latency = run_detection_on_image(rgb_image)
 
     return {
         "detection_result": detection_result,

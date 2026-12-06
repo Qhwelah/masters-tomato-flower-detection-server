@@ -1,6 +1,7 @@
 from datetime import datetime
+from PIL.Image import Image
 
-def run_detection_on_image(target_image: str) -> tuple[str, float]:
+def run_detection_on_image(target_image: Image) -> tuple[str, float]:
 
     start_time = datetime.now()
 
