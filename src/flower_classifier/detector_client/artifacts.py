@@ -36,7 +36,7 @@ def create_run_directory() -> Path:
         if prefix == "run" and separator and number.isascii() and number.isdecimal():
             numbers.append(int(number))
 
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%HZ")
     # Reserve the number independently of the timestamp so concurrent runs cannot share it.
     reservations = CLIENT_RESULTS_DIRECTORY / ".run-numbers"
     reservations.mkdir(exist_ok=True)
