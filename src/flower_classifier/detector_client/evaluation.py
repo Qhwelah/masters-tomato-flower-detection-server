@@ -23,6 +23,7 @@ def _collect_responses(
     output_dir: Path,
     log: TextIO,
 ) -> None:
+    """Upload images one at a time and save predictions, labels, and timings."""
     labels_dir = output_dir / "labels"
     predictions_dir = output_dir / "predictions"
     responses_dir = output_dir / "responses"
@@ -39,6 +40,7 @@ def _collect_responses(
         except httpx.HTTPError as exc:
             raise RuntimeError(f"Classification request failed for {image.name}: {exc}") from exc
 
+        # Check every response against the first model and settings.
         payload = response.json()
         configuration = (payload["active_model"], payload["evaluation_parameters"])
         if run_configuration is None:
@@ -64,9 +66,11 @@ def run_client_evaluation(
     *,
     timeout: float = 120.0,
 ) -> dict[str, float]:
-    """Evaluate the server's active model and settings in a new run directory."""
+    """Collect the full test split, then score the saved predictions."""
     if names is None:
         raise ValueError("Provide class names in YOLO class ID order.")
+    
+    # Prepare a fresh run directory.
     test_dir = Path(test_dir)
     if output_dir is None:
         output_dir = create_run_directory()
@@ -75,25 +79,32 @@ def run_client_evaluation(
         output_dir.mkdir(parents=True, exist_ok=False)
     labels_dir = output_dir / "labels"
     predictions_dir = output_dir / "predictions"
+
     with (output_dir / "run.log").open("x", encoding="utf-8") as log:
         print(f"Started {datetime.now(timezone.utc).isoformat()}", file=log, flush=True)
         try:
+            # Check that every image has a truth label.
             evaluator = TextDetectionEvaluator(test_dir, names, labels_dir=labels_dir)
             for image in evaluator.images:
                 label = test_dir / "labels" / f"{image.stem}.txt"
                 if not label.is_file():
                     raise FileNotFoundError(f"Missing ground-truth label for {image.name}: {label}")
 
+            # Upload images one at a time, ask API to detect on them, and save each response.
             with httpx.Client(base_url=server_url, timeout=timeout) as client:
                 _collect_responses(client, evaluator.images, test_dir / "labels", output_dir, log)
 
+            # After all detections finish, match the saved predictions to the labels.
             for image in evaluator.images:
                 prediction = predictions_dir / f"{image.stem}.txt"
                 evaluator.add_prediction(image.name, prediction.read_text(encoding="utf-8"))
+
+            # Compute and save metrics for the full test split.
             metrics = {name: float(value) for name, value in evaluator.compute().results_dict.items()}
             (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
             print("Scoring complete. See metrics.json.", file=log)
             return metrics
+        
         except Exception as exc:
             print(f"Run failed: {exc}", file=log)
             raise

@@ -9,6 +9,7 @@ from flower_classifier.detector_client import run_client_evaluation
 
 
 def main() -> None:
+    """Parse CLI arguments, run the evaluation, and print the metrics."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("server_url", help="Base URL of the detector server")
     parser.add_argument(

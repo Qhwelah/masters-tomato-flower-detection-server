@@ -28,6 +28,7 @@ def save_detection_response(
 
 
 def create_run_directory() -> Path:
+    """Reserve the next run number and create its timestamped directory."""
     CLIENT_RESULTS_DIRECTORY.mkdir(parents=True, exist_ok=True)
     numbers = []
     for path in CLIENT_RESULTS_DIRECTORY.iterdir():
