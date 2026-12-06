@@ -1,12 +1,19 @@
-from fastapi import FastAPI
-from typing import List
 import logging
 
-from flower_classifier.config_IO import MODELS_DIRECTORY
-from flower_classifier.detector_server import run_detection_on_image
+from fastapi import FastAPI, HTTPException, UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from flower_classifier.detector_server import (
+    NoModelLoadedError,
+    UnsupportedModelTaskError,
+    get_active_model as retrieve_active_model,
+    load_model,
+    run_detection_on_image,
+)
+from flower_classifier.evaluation_parameters import EvaluationParameters
 import flower_classifier.state as state
 
-logger = logging.getLogger(f"flower_classifier.{__name__}")
+logger = logging.getLogger(__name__)
 app = FastAPI()
 
 
@@ -21,8 +28,7 @@ app = FastAPI()
     )
 )
 def get_active_model():
-    logger.info(f"active model: {state.active_model}")
-    return {"active_model": state.active_model}
+    return {"active_model": retrieve_active_model()}
 
 
 # Load the specified model.pt file
@@ -42,35 +48,58 @@ def post_load_yolo_model(which_model: str):
     If the model exists, initialize it and return the exact file name.
     """
 
-    # find model
-    file_name: str|None = None
-    #active_model = get_model_from_name(which_model) 
-
+    file_name = load_model(which_model)
 
     return {
-        "model_found": True if file_name is not None else False,
+        "model_found": file_name is not None,
         "model_file": file_name,
         "active_model": state.active_model
     }
 
 
+@app.put("/evaluation-parameters", summary="Set prediction parameters for evaluation.")
+def set_evaluation_parameters(parameters: EvaluationParameters) -> EvaluationParameters:
+    """Replace the server-wide settings. Omitted fields use evaluation defaults."""
+    with state.model_lock:
+        state.evaluation_parameters = parameters
+        return parameters
+
+
 @app.post(
     "/classify-image",
     operation_id="classify_image",
-    summary="Run the currently loaded YOLO model on this sent image.",
+    summary="Run detection on an uploaded image.",
     description=(
-        "Upon receiving the send image, this server will run the currently "
-        "initialized YOLO model version's detection process on the image, "
-        "create a txt file containing the detection results, and return the "
-        "data to this API call. Returned results will also include elapsed "
-        "inference latency time."
+        "Upload a file in the multipart form field 'image'. The response "
+        "includes detection boxes, YOLO detection TXT, the active model, evaluation "
+        "parameters, and two timings in milliseconds. "
+        "Inference latency comes from YOLO. Classification latency covers prediction "
+        "and box conversion after the image has been decoded."
     )
 )
-def post_classify_image(image_as_string: str):
-    detection_result, detection_latency = run_detection_on_image(image_as_string)
+def post_classify_image(image: UploadFile):
+    try:
+        with Image.open(image.file) as uploaded_image:
+            rgb_image = ImageOps.exif_transpose(uploaded_image).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        logger.debug("Image classification rejected during decoding: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=400, detail="Could not decode the uploaded image."
+        ) from exc
+
+    with rgb_image:
+        try:
+            result = run_detection_on_image(rgb_image)
+        except NoModelLoadedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except UnsupportedModelTaskError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return {
-        "detection_result": detection_result,
-        "inference_latency": detection_latency,
-        "active_model": state.active_model
+        "detection_result": result.boxes,
+        "detection_txt": result.detection_txt,
+        "evaluation_parameters": result.evaluation_parameters.model_dump(),
+        "inference_latency": result.inference_latency_ms,
+        "classification_latency": result.classification_latency_ms,
+        "active_model": result.active_model,
     }
