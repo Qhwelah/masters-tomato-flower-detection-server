@@ -13,4 +13,5 @@ if path.name == "src":
 logger.info(f"Path to project parent directory: '{path}'")
 PROJECT_ROOT: Path = path
 
+LOG_FILE_ROOT = PROJECT_ROOT / "logs"
 MODELS_DIRECTORY: Path = PROJECT_ROOT / "models"
