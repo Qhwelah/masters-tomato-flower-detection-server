@@ -8,7 +8,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from flower_classifier.evaluation_parameters import TEST_IMAGE_SIZE, EvaluationParameters
+from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS, EvaluationParameters
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +44,10 @@ def evaluate_best_checkpoints(
     runs_dir: str | Path,
     data_yaml: str | Path,
     *,
-    batch: int = 16,
-    device: str | int | None = None,
-    imgsz: int = TEST_IMAGE_SIZE,
-    workers: int = 8,
+    batch: int = DEFAULT_EVALUATION_PARAMETERS.batch,
+    device: str | int | None = DEFAULT_EVALUATION_PARAMETERS.device,
+    imgsz: int = DEFAULT_EVALUATION_PARAMETERS.imgsz,
+    workers: int = DEFAULT_EVALUATION_PARAMETERS.workers,
 ) -> list[dict]:
     """Test immediate exp_* runs only; save a fresh report directory per call.
 
@@ -61,7 +61,9 @@ def evaluate_best_checkpoints(
     import yaml
     from ultralytics import YOLO
 
-    prediction_settings = EvaluationParameters(imgsz=imgsz).model_dump()
+    prediction_settings = EvaluationParameters(
+        batch=batch, device=device, imgsz=imgsz, workers=workers
+    ).model_dump()
     runs_dir = Path(runs_dir).expanduser().resolve()
     data_yaml = Path(data_yaml).expanduser().resolve()
     if not runs_dir.is_dir():
@@ -70,8 +72,6 @@ def evaluate_best_checkpoints(
         dataset = yaml.safe_load(handle)
     if not isinstance(dataset, dict) or not dataset.get("test"):
         raise ValueError(f"Dataset YAML must define a nonempty 'test' split: {data_yaml}")
-    if batch < 1:
-        raise ValueError("Evaluation batch must be a positive integer.")
 
     # Deliberately do not recurse into archive/, before_patience/, or other non-experimental trial folders.
     runs = sorted(p for p in runs_dir.iterdir() if p.is_dir() and p.name.startswith("exp_"))
@@ -102,8 +102,7 @@ def evaluate_best_checkpoints(
                 continue
             model = YOLO(str(checkpoint))
             settings = dict(
-                data=str(data_yaml), split="test", batch=batch,
-                device=device, workers=workers, project=str(output_dir),
+                data=str(data_yaml), split="test", project=str(output_dir),
                 name=run.name, exist_ok=False, plots=True, save_json=False,
                 **prediction_settings,
             )

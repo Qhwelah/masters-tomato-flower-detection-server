@@ -11,6 +11,7 @@ from flower_classifier.config_IO.project_paths import (
     TEST_DATASET_DIRECTORY,
 )
 from flower_classifier.detector_client import run_client_evaluation
+from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS, EvaluationParameters
 
 
 def main() -> None:
@@ -31,7 +32,15 @@ def main() -> None:
                         help="Dataset YAML for class names (default: %(default)s)")
     parser.add_argument("--names", nargs="+", help="Override class names in YOLO class ID order")
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
+    parser.add_argument("--workers", type=int, default=DEFAULT_EVALUATION_PARAMETERS.workers)
+    parser.add_argument("--batch", type=int, default=DEFAULT_EVALUATION_PARAMETERS.batch)
+    parser.add_argument("--device", default=DEFAULT_EVALUATION_PARAMETERS.device,
+                        help="Server inference device, for example cpu or 0 (default: auto)")
     args = parser.parse_args()
+    try:
+        parameters = EvaluationParameters(workers=args.workers, batch=args.batch, device=args.device)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     # Run detector evaluation through the API server
     try:
@@ -45,7 +54,8 @@ def main() -> None:
         test_dir=args.test_dir,
         output_dir=args.output_dir,
         names=names,
-        timeout=args.timeout
+        timeout=args.timeout,
+        parameters=parameters,
     )
 
 
