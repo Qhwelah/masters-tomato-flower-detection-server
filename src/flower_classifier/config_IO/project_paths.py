@@ -18,6 +18,7 @@ PROJECT_ROOT: Path = path
 # Define relative paths
 LOG_FILE_ROOT: Path = PROJECT_ROOT / "logs"
 MODELS_DIRECTORY: Path = PROJECT_ROOT / "models"
+DATASET_CONFIG_PATH: Path = PROJECT_ROOT / "config" / "data.yaml"
 TEST_DATASET_DIRECTORY: Path = PROJECT_ROOT / "data" / "data_set" / "tomato-flower" / "test"
 CLIENT_RESULTS_DIRECTORY: Path = PROJECT_ROOT / "results" / "remote-evaluation"
 
