@@ -1,2 +1,2 @@
-from .detector_server import *
+from .detector_api import *
 from .run_detector_server import *
