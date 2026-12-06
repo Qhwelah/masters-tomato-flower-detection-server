@@ -5,10 +5,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from flower_classifier.detector_server import (
     NoModelLoadedError,
+    UnsupportedModelTaskError,
     get_active_model as retrieve_active_model,
     load_model,
     run_detection_on_image,
 )
+from flower_classifier.evaluation_parameters import EvaluationParameters
 import flower_classifier.state as state
 
 logger = logging.getLogger(__name__)
@@ -55,13 +57,22 @@ def post_load_yolo_model(which_model: str):
     }
 
 
+@app.put("/evaluation-parameters", summary="Set prediction parameters for evaluation.")
+def set_evaluation_parameters(parameters: EvaluationParameters) -> EvaluationParameters:
+    """Replace the server-wide settings. Omitted fields use evaluation defaults."""
+    with state.model_lock:
+        state.evaluation_parameters = parameters
+        return parameters
+
+
 @app.post(
     "/classify-image",
     operation_id="classify_image",
     summary="Run detection on an uploaded image.",
     description=(
         "Upload a file in the multipart form field 'image'. The response "
-        "includes detection boxes, the active model, and two timings in milliseconds. "
+        "includes detection boxes, YOLO detection TXT, the active model, evaluation "
+        "parameters, and two timings in milliseconds. "
         "Inference latency comes from YOLO. Classification latency covers prediction "
         "and box conversion after the image has been decoded."
     )
@@ -81,9 +92,13 @@ def post_classify_image(image: UploadFile):
             result = run_detection_on_image(rgb_image)
         except NoModelLoadedError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except UnsupportedModelTaskError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return {
         "detection_result": result.boxes,
+        "detection_txt": result.detection_txt,
+        "evaluation_parameters": result.evaluation_parameters.model_dump(),
         "inference_latency": result.inference_latency_ms,
         "classification_latency": result.classification_latency_ms,
         "active_model": result.active_model,
