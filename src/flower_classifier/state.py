@@ -1,3 +1,4 @@
+from threading import Lock
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -5,3 +6,4 @@ if TYPE_CHECKING:
 
 active_model: str | None = None
 loaded_model: "YOLO | None" = None
+model_lock = Lock()

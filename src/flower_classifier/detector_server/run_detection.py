@@ -1,18 +1,39 @@
-from datetime import datetime
+from dataclasses import dataclass
+from time import perf_counter
+from typing import Any
+
 from PIL.Image import Image
 
-def run_detection_on_image(target_image: Image) -> tuple[str, float]:
+import flower_classifier.state as state
 
-    start_time = datetime.now()
 
-    a: int = 0
+class NoModelLoadedError(RuntimeError):
+    pass
 
-    for i in range(100):
-        a += i
 
-    end_time = datetime.now()
+@dataclass(frozen=True)
+class DetectionResult:
+    boxes: list[dict[str, Any]]
+    inference_latency_ms: float
+    classification_latency_ms: float
+    active_model: str | None
 
-    detection_results: str = "some-flower-findings"
-    inference_latency: float = end_time-start_time
-    
-    return detection_results, inference_latency
+
+def run_detection_on_image(target_image: Image) -> DetectionResult:
+    """Predict on a decoded image and measure inference and total prediction time."""
+    with state.model_lock:
+        model = state.loaded_model
+        if model is None:
+            raise NoModelLoadedError("Load a YOLO model before classifying an image.")
+
+        start_time = perf_counter()
+        result = model.predict(target_image, verbose=False)[0]
+        boxes = result.summary() if result.boxes is not None else []
+        classification_latency_ms = (perf_counter() - start_time) * 1000
+
+        return DetectionResult(
+            boxes=boxes,
+            inference_latency_ms=result.speed["inference"],
+            classification_latency_ms=classification_latency_ms,
+            active_model=state.active_model,
+        )

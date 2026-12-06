@@ -3,7 +3,11 @@ import logging
 from fastapi import FastAPI, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from flower_classifier.detector_server import load_model, run_detection_on_image
+from flower_classifier.detector_server import (
+    NoModelLoadedError,
+    load_model,
+    run_detection_on_image,
+)
 import flower_classifier.state as state
 
 logger = logging.getLogger(f"flower_classifier.{__name__}")
@@ -57,7 +61,9 @@ def post_load_yolo_model(which_model: str):
     summary="Run detection on an uploaded image.",
     description=(
         "Upload a file in the multipart form field 'image'. The response "
-        "includes the detection result, inference latency, and active model."
+        "includes detection boxes, the active model, and two timings in milliseconds. "
+        "Inference latency comes from YOLO. Classification latency covers prediction "
+        "and box conversion after the image has been decoded."
     )
 )
 def post_classify_image(image: UploadFile):
@@ -70,10 +76,14 @@ def post_classify_image(image: UploadFile):
         ) from exc
 
     with rgb_image:
-        detection_result, detection_latency = run_detection_on_image(rgb_image)
+        try:
+            result = run_detection_on_image(rgb_image)
+        except NoModelLoadedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return {
-        "detection_result": detection_result,
-        "inference_latency": detection_latency,
-        "active_model": state.active_model
+        "detection_result": result.boxes,
+        "inference_latency": result.inference_latency_ms,
+        "classification_latency": result.classification_latency_ms,
+        "active_model": result.active_model,
     }

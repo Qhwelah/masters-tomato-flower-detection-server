@@ -1,11 +1,8 @@
 import gc
 from pathlib import Path
-from threading import Lock
 
 import flower_classifier.state as state
 from flower_classifier.config_IO import MODELS_DIRECTORY
-
-_load_lock = Lock()
 
 
 def get_active_model():
@@ -21,7 +18,7 @@ def load_model(which_model: str) -> str | None:
     if not filename.endswith(".pt"):
         filename += ".pt" if filename.endswith("_best") else "_best.pt"
 
-    with _load_lock:
+    with state.model_lock:
         checkpoint = MODELS_DIRECTORY / filename
         if not checkpoint.is_file():
             return None
