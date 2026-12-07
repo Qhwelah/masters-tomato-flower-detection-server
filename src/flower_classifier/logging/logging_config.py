@@ -18,7 +18,7 @@ def setup_logging(
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     formatter = logging.Formatter(
-        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        '%(asctime)s - %(name)s - %(filename)s:%(lineno)d - %(levelname)s - %(message)s'
     )
 
     # Main app logger

@@ -2,7 +2,7 @@ from IPython.display import Image, display
 from pathlib import Path
 import logging
 
-logger = logging.getLogger("flower_training")
+logger = logging.getLogger(f"flower_training.{__name__}")
 
 def view_image(path: str | Path):
     try:

@@ -8,7 +8,7 @@ import yaml
 from .project_paths import DATASET_CONFIG_PATH, PROJECT_ROOT
 
 
-logger = logging.getLogger("flower_shared")
+logger = logging.getLogger(f"flower_shared.{__name__}")
 
 DEFAULT_LOCATION = PROJECT_ROOT / "config/YOLO26_config.json"
 

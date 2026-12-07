@@ -18,7 +18,7 @@ from .artifacts import create_run_directory, save_detection_response
 from .reporting import write_evaluation_report
 
 
-logger = logging.getLogger("flower_client")
+logger = logging.getLogger(f"flower_client.{__name__}")
 
 
 def _collect_responses(

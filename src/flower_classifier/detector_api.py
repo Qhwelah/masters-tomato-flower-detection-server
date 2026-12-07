@@ -13,7 +13,7 @@ from flower_classifier.detector_server import (
 from flower_classifier.evaluation_parameters import EvaluationParameters
 import flower_classifier.state as state
 
-logger = logging.getLogger("flower_server")
+logger = logging.getLogger(f"flower_server.{__name__}")
 app = FastAPI()
 
 

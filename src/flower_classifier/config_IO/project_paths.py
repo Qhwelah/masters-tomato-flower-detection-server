@@ -2,7 +2,7 @@ from pathlib import Path
 import logging
 
 
-logger = logging.getLogger("flower_shared")
+logger = logging.getLogger(f"flower_shared.{__name__}")
 
 # Get project root directory
 path = Path(__file__).resolve().parent
