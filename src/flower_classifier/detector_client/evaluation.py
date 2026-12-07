@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from shutil import copyfile
@@ -96,15 +97,24 @@ def run_client_model_evaluations(
     *,
     timeout: float = 120.0,
     parameters: EvaluationParameters | None = None,
+    model: str | None = None,
+    max_models: int | None = None,
+    first_trial_only: bool = False,
 ) -> list[dict[str, float]]:
     """Discover, load, and evaluate selected checkpoints in filename order."""
+    if max_models is not None and max_models < 1:
+        raise ValueError("max_models must be positive.")
+    if model is not None and (max_models is not None or first_trial_only):
+        raise ValueError("Use a specific model or batch filters.")
     return _run_evaluations(
         server_url, test_dir, output_dir, names, timeout, parameters,
-        discover_models=True,
+        discover_models=True, model=model, max_models=max_models, first_trial_only=first_trial_only,
     )
 
 
-def _select_models(client: httpx.Client) -> list[str]:
+def _select_models(
+    client: httpx.Client, model: str | None, max_models: int | None, first_trial_only: bool,
+) -> list[str]:
     response = client.get("/model-versions")
     response.raise_for_status()
     payload = response.json()
@@ -117,9 +127,19 @@ def _select_models(client: httpx.Client) -> list[str]:
 
     available = sorted(set(versions))
     logger.info("Available models: %s", ", ".join(available) or "(none)")
+    if model is not None:
+        for candidate in (model, f"{model}.pt", f"{model}_best.pt"):
+            if candidate in available:
+                return [candidate]
+        raise RuntimeError(f"Requested model is unavailable: {model!r}.")
+
+    if first_trial_only:
+        available = [
+            name for name in available if re.fullmatch(r".+_0*1(?:_best)?\.pt", name)
+        ]
     if not available:
-        raise RuntimeError("The server has no available models.")
-    return available
+        raise RuntimeError("No available models match the selection.")
+    return available[:max_models]
 
 
 def _run_evaluations(
@@ -131,6 +151,9 @@ def _run_evaluations(
     parameters: EvaluationParameters | None,
     *,
     discover_models: bool,
+    model: str | None = None,
+    max_models: int | None = None,
+    first_trial_only: bool = False,
 ) -> list[dict[str, float]]:
     if names is None:
         raise ValueError("Provide class names in YOLO class ID order.")
@@ -159,7 +182,7 @@ def _run_evaluations(
             if not discover_models:
                 return [_evaluate_model(client, test_dir, output_dir, names, parameters)]
 
-            selected = _select_models(client)
+            selected = _select_models(client, model, max_models, first_trial_only)
             logger.info("Models selected for evaluation: %s", ", ".join(selected))
             metrics = []
             for checkpoint in selected:
@@ -170,8 +193,10 @@ def _run_evaluations(
                 if not loaded.get("model_found") or loaded.get("active_model") != checkpoint:
                     raise RuntimeError(f"Server did not activate model {checkpoint!r}.")
 
-                model_dir = output_dir / checkpoint
-                model_dir.mkdir()
+                model_dir = output_dir
+                if model is None:
+                    model_dir = output_dir / checkpoint
+                    model_dir.mkdir()
                 metrics.append(
                     _evaluate_model(client, test_dir, model_dir, names, parameters, checkpoint)
                 )
