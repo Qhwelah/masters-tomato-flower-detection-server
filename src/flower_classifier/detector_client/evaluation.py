@@ -29,8 +29,8 @@ def _collect_responses(
     output_dir: Path,
     parameters: EvaluationParameters,
     active_model: str | None = None,
-) -> None:
-    """Upload images one at a time and save predictions, labels, and timings."""
+) -> str | None:
+    """Save each image response and return the model that classified the split."""
 
     labels_dir = output_dir / "labels"
     predictions_dir = output_dir / "predictions"
@@ -41,7 +41,7 @@ def _collect_responses(
 
     CLASSIFY_ENDPOINT = "/classify-image"
 
-    for image in images:
+    for index, image in enumerate(images, start=1):
         # Send the image to the API and record the response
         try:
             with image.open("rb") as upload:
@@ -65,13 +65,15 @@ def _collect_responses(
             )
 
         save_detection_response(image, payload, predictions_dir)
-        logger.info("%s: received in %.3f ms", image.name, round_trip_ms)
         label_name = f"{image.stem}.txt"
         copyfile(source_labels / label_name, labels_dir / label_name)
         record = {"image": image.name, "round_trip_ms": round_trip_ms, "response": payload}
         (responses_dir / f"{image.stem}.json").write_text(
             json.dumps(record, indent=2) + "\n", encoding="utf-8"
         )
+        logger.info("Image %d/%d %s received in %.3f ms", index, len(images), image.name, round_trip_ms)
+
+    return active_model
 
 
 def run_client_evaluation(
@@ -169,6 +171,7 @@ def _run_evaluations(
         output_dir.mkdir(parents=True, exist_ok=False)
     setup_logging(log_file=str(output_dir / "run.log"), logger_name="flower_client")
     logger.info("Started client evaluation")
+    run_started = perf_counter()
     try:
         with httpx.Client(base_url=server_url, timeout=timeout) as client:
             # Configure inference before uploading any images.
@@ -185,8 +188,8 @@ def _run_evaluations(
             selected = _select_models(client, model, max_models, first_trial_only)
             logger.info("Models selected for evaluation: %s", ", ".join(selected))
             metrics = []
-            for checkpoint in selected:
-                logger.info("Loading model %s", checkpoint)
+            for index, checkpoint in enumerate(selected, start=1):
+                logger.info("Loading model %d/%d %s", index, len(selected), checkpoint)
                 response = client.post("/load-yolo-model", params={"which_model": checkpoint})
                 response.raise_for_status()
                 loaded = response.json()
@@ -200,6 +203,10 @@ def _run_evaluations(
                 metrics.append(
                     _evaluate_model(client, test_dir, model_dir, names, parameters, checkpoint)
                 )
+            logger.info(
+                "Finished evaluating %d model(s) in %.2f s. Results saved to %s",
+                len(metrics), perf_counter() - run_started, output_dir,
+            )
             return metrics
 
     except Exception:
@@ -215,15 +222,25 @@ def _evaluate_model(
     parameters: EvaluationParameters,
     active_model: str | None = None,
 ) -> dict[str, float]:
+    started = perf_counter()
     evaluator = TextDetectionEvaluator(test_dir, names, labels_dir=output_dir / "labels")
+    image_count = len(evaluator.images)
+    logger.info(
+        "Starting evaluation for %s with %d test image(s)",
+        active_model if active_model is not None else "the server's active model",
+        image_count,
+    )
     source_labels = test_dir / "labels"
     for image in evaluator.images:
         label = source_labels / f"{image.stem}.txt"
         if not label.is_file():
             raise FileNotFoundError(f"Missing ground-truth label for {image.name}: {label}")
 
-    _collect_responses(client, evaluator.images, source_labels, output_dir, parameters, active_model)
+    evaluated_model = _collect_responses(
+        client, evaluator.images, source_labels, output_dir, parameters, active_model,
+    )
 
+    logger.info("Scoring %d saved prediction file(s) for %s", image_count, evaluated_model)
     for image in evaluator.images:
         prediction = output_dir / "predictions" / f"{image.stem}.txt"
         evaluator.add_prediction(image.name, prediction.read_text(encoding="utf-8"))
@@ -231,5 +248,14 @@ def _evaluate_model(
     results = evaluator.compute()
     metrics = {name: float(value) for name, value in results.results_dict.items()}
     report = write_evaluation_report(output_dir, metrics, results.box.image_metrics)
-    logger.info("Scoring complete. Report saved to %s", report)
+    logger.info(
+        "Finished evaluation for %s on %d image(s) in %.2f s",
+        evaluated_model, image_count, perf_counter() - started,
+    )
+    logger.info(
+        "Evaluation metrics for %s: %s",
+        evaluated_model,
+        ", ".join(f"{name}={value:.4f}" for name, value in metrics.items()),
+    )
+    logger.info("Report saved to %s", report)
     return metrics
