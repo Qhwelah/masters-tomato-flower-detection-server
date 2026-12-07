@@ -8,6 +8,15 @@ from flower_classifier.config_IO import MODELS_DIRECTORY
 logger = logging.getLogger(f"flower_server.{__name__}")
 
 
+def list_model_versions() -> list[str]:
+    """Return local checkpoint filenames accepted by the model loader."""
+    return sorted(
+        checkpoint.name
+        for checkpoint in MODELS_DIRECTORY.glob("*.pt")
+        if checkpoint.is_file()
+    )
+
+
 def get_active_model():
     active_model = state.active_model
     logger.info("Retrieved active YOLO model: %s", active_model)
