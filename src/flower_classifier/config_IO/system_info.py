@@ -7,7 +7,7 @@ import captum
 import sys, platform
 import logging
 
-logger = logging.getLogger(f"flower_classifier.{__name__}")
+logger = logging.getLogger("flower_shared")
 
 
 def print_system_info():
