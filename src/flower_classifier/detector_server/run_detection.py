@@ -61,14 +61,6 @@ def run_detection_on_image(target_image: Image) -> DetectionResult:
             )
         classification_latency_ms = (perf_counter() - start_time) * 1000
         inference_latency_ms = result.speed["inference"]
-        logger.debug(
-            "YOLO model %s returned %d boxes in %.3f ms (inference %.3f ms)",
-            state.active_model,
-            len(boxes),
-            classification_latency_ms,
-            inference_latency_ms,
-        )
-
         return DetectionResult(
             boxes=boxes,
             detection_txt=detection_txt,

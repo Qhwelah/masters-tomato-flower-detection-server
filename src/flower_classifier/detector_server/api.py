@@ -1,6 +1,7 @@
 import logging
+from time import perf_counter
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from flower_classifier.evaluation_parameters import EvaluationParameters
@@ -16,6 +17,23 @@ from .run_detection import (
 
 logger = logging.getLogger(f"flower_server.{__name__}")
 app = FastAPI()
+
+
+@app.middleware("http")
+async def log_request(request: Request, call_next):
+    method = request.method
+    path = request.url.path
+    logger.info("Received %s %r", method, path)
+    started = perf_counter()
+    response = await call_next(request)
+    logger.debug(
+        "Processed %s %r with status %d in %.3f ms",
+        method,
+        path,
+        response.status_code,
+        (perf_counter() - started) * 1000,
+    )
+    return response
 
 
 @app.get(
@@ -89,11 +107,12 @@ def set_evaluation_parameters(parameters: EvaluationParameters) -> EvaluationPar
     )
 )
 def post_classify_image(image: UploadFile):
+    logger.debug("Received image file %r for classification", image.filename)
     try:
         with Image.open(image.file) as uploaded_image:
             rgb_image = ImageOps.exif_transpose(uploaded_image).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
-        logger.debug("Image classification rejected during decoding: %s", type(exc).__name__)
+        logger.debug("Could not decode image file %r (%s)", image.filename, type(exc).__name__)
         raise HTTPException(
             status_code=400, detail="Could not decode the uploaded image."
         ) from exc
@@ -106,6 +125,15 @@ def post_classify_image(image: UploadFile):
         except UnsupportedModelTaskError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    logger.debug(
+        "Classified image file %r with model %r, returning %d detections "
+        "(classification %.3f ms, inference %.3f ms)",
+        image.filename,
+        result.active_model,
+        len(result.boxes),
+        result.classification_latency_ms,
+        result.inference_latency_ms,
+    )
     return {
         "detection_result": result.boxes,
         "detection_txt": result.detection_txt,
