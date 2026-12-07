@@ -27,6 +27,7 @@ def _collect_responses(
     source_labels: Path,
     output_dir: Path,
     parameters: EvaluationParameters,
+    active_model: str | None = None,
 ) -> None:
     """Upload images one at a time and save predictions, labels, and timings."""
 
@@ -35,7 +36,6 @@ def _collect_responses(
     responses_dir = output_dir / "responses"
     labels_dir.mkdir()
     responses_dir.mkdir()
-    active_model = None
     expected_parameters = parameters.model_dump()
 
     CLASSIFY_ENDPOINT = "/classify-image"
@@ -58,7 +58,10 @@ def _collect_responses(
         if active_model is None:
             active_model = payload["active_model"]
         elif payload["active_model"] != active_model:
-            raise RuntimeError(f"Server model changed at {image.name}.")
+            raise RuntimeError(
+                f"Expected model {active_model!r} at {image.name}, "
+                f"received {payload['active_model']!r}."
+            )
 
         save_detection_response(image, payload, predictions_dir)
         logger.info("%s: received in %.3f ms", image.name, round_trip_ms)
@@ -80,6 +83,55 @@ def run_client_evaluation(
     parameters: EvaluationParameters | None = None,
 ) -> dict[str, float]:
     """Collect the full test split, then score the saved predictions."""
+    return _run_evaluations(
+        server_url, test_dir, output_dir, names, timeout, parameters, discover_models=False,
+    )[0]
+
+
+def run_client_model_evaluations(
+    server_url: str,
+    test_dir: str | Path = TEST_DATASET_DIRECTORY,
+    output_dir: str | Path | None = None,
+    names: Mapping[int, str] | Sequence[str] | None = None,
+    *,
+    timeout: float = 120.0,
+    parameters: EvaluationParameters | None = None,
+) -> list[dict[str, float]]:
+    """Discover, load, and evaluate selected checkpoints in filename order."""
+    return _run_evaluations(
+        server_url, test_dir, output_dir, names, timeout, parameters,
+        discover_models=True,
+    )
+
+
+def _select_models(client: httpx.Client) -> list[str]:
+    response = client.get("/model-versions")
+    response.raise_for_status()
+    payload = response.json()
+    versions = payload.get("model_versions") if isinstance(payload, dict) else None
+    if not isinstance(versions, list) or any(
+        not isinstance(name, str) or not name.endswith(".pt") or Path(name).name != name
+        for name in versions
+    ):
+        raise RuntimeError("Server returned an invalid model list.")
+
+    available = sorted(set(versions))
+    logger.info("Available models: %s", ", ".join(available) or "(none)")
+    if not available:
+        raise RuntimeError("The server has no available models.")
+    return available
+
+
+def _run_evaluations(
+    server_url: str,
+    test_dir: str | Path,
+    output_dir: str | Path | None,
+    names: Mapping[int, str] | Sequence[str] | None,
+    timeout: float,
+    parameters: EvaluationParameters | None,
+    *,
+    discover_models: bool,
+) -> list[dict[str, float]]:
     if names is None:
         raise ValueError("Provide class names in YOLO class ID order.")
 
@@ -104,7 +156,26 @@ def run_client_evaluation(
                 raise RuntimeError("Server did not confirm the requested evaluation parameters.")
             logger.info("Evaluation parameters: %s", json.dumps(requested))
 
-            return _evaluate_model(client, test_dir, output_dir, names, parameters)
+            if not discover_models:
+                return [_evaluate_model(client, test_dir, output_dir, names, parameters)]
+
+            selected = _select_models(client)
+            logger.info("Models selected for evaluation: %s", ", ".join(selected))
+            metrics = []
+            for checkpoint in selected:
+                logger.info("Loading model %s", checkpoint)
+                response = client.post("/load-yolo-model", params={"which_model": checkpoint})
+                response.raise_for_status()
+                loaded = response.json()
+                if not loaded.get("model_found") or loaded.get("active_model") != checkpoint:
+                    raise RuntimeError(f"Server did not activate model {checkpoint!r}.")
+
+                model_dir = output_dir / checkpoint
+                model_dir.mkdir()
+                metrics.append(
+                    _evaluate_model(client, test_dir, model_dir, names, parameters, checkpoint)
+                )
+            return metrics
 
     except Exception:
         logger.exception("Run failed")
@@ -117,6 +188,7 @@ def _evaluate_model(
     output_dir: Path,
     names: Mapping[int, str] | Sequence[str],
     parameters: EvaluationParameters,
+    active_model: str | None = None,
 ) -> dict[str, float]:
     evaluator = TextDetectionEvaluator(test_dir, names, labels_dir=output_dir / "labels")
     source_labels = test_dir / "labels"
@@ -125,7 +197,7 @@ def _evaluate_model(
         if not label.is_file():
             raise FileNotFoundError(f"Missing ground-truth label for {image.name}: {label}")
 
-    _collect_responses(client, evaluator.images, source_labels, output_dir, parameters)
+    _collect_responses(client, evaluator.images, source_labels, output_dir, parameters, active_model)
 
     for image in evaluator.images:
         prediction = output_dir / "predictions" / f"{image.stem}.txt"
