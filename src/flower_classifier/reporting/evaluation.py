@@ -5,10 +5,10 @@ import gc
 import json
 import logging
 import shutil
-from datetime import datetime
 from pathlib import Path
 
 from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS, EvaluationParameters
+from flower_classifier.run_directories import create_run_directory
 
 logger = logging.getLogger(f"flower_training.{__name__}")
 
@@ -77,8 +77,7 @@ def evaluate_best_checkpoints(
     runs = sorted(p for p in runs_dir.iterdir() if p.is_dir() and p.name.startswith("exp_"))
     if not runs:
         raise FileNotFoundError(f"No exp_* directories found in {runs_dir}")
-    output_dir = runs_dir.parent / "test_results" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    output_dir.mkdir(parents=True, exist_ok=False)
+    output_dir = create_run_directory(runs_dir.parent / "test_results")
     print(f"Evaluating {len(runs)} runs. Results: {output_dir}", flush=True)
     rows = []
 

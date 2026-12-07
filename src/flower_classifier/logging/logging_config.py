@@ -2,6 +2,7 @@ import logging
 import sys
 from pathlib import Path
 from flower_classifier.config_IO import LOG_FILE_ROOT
+from flower_classifier.run_directories import create_run_directory
 
 _yolo_file_handler: logging.FileHandler | None = None
 
@@ -12,7 +13,7 @@ def setup_logging(
 
     # Define a default log name if not specified by caller.
     if not log_file:
-        log_file = str(LOG_FILE_ROOT / "flower_classifier.log")
+        log_file = str(create_run_directory(LOG_FILE_ROOT / logger_name) / "run.log")
 
     log_path = Path(log_file)
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +39,6 @@ def setup_logging(
         logger.removeHandler(handler)
         handler.close()
 
-    # File handler: overwrite each run
     file_handler = logging.FileHandler(log_file, mode='w', encoding='utf-8')
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(formatter)

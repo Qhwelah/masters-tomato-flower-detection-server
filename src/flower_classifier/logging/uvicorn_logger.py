@@ -1,11 +1,9 @@
 import logging
 from .logging_config import setup_logging
-from flower_classifier.config_IO import LOG_FILE_ROOT
 
 def setup_uvicorn_logger() -> None:
 
-    log_file = str(LOG_FILE_ROOT / "detector_server.log")
-    setup_logging(log_file=log_file, logger_name="flower_server")
+    setup_logging(logger_name="flower_server")
     app_logger = logging.getLogger("flower_server")
 
     uvicorn_logger = logging.getLogger("uvicorn")
