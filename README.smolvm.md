@@ -34,12 +34,25 @@ if prompted. A VM that still has its Tailscale state normally keeps its login.
 A recreated VM needs a fresh login and can get a new Tailscale IP. The script
 prints the URL to test from the Pi.
 
-On the Pi, replace `100.x.y.z` with the IP printed by the script. Run the
-detector client using the project's Python environment.
+On the Pi, run these from the repo root. Replace `100.x.y.z` with the IP
+printed by the script.
 
 ```bash
 curl -fsS http://100.x.y.z:8000/model-versions
-python -m flower_classifier.run_detector_client http://100.x.y.z:8000
+uv run detector-client http://100.x.y.z:8000
+```
+
+## Run locally over IPv4
+
+Start the server in one terminal and run the client in a second terminal on
+the same machine. Both commands run from the repo root.
+
+```bash
+uv run detector-server --transport ipv4
+```
+
+```bash
+uv run detector-client http://127.0.0.1:8000
 ```
 
 ## Manual setup
