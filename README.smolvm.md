@@ -7,17 +7,20 @@ the connection.
 
 ## Start or recover the gateway
 
-The lab host needs smolvm, read/write access to `/dev/kvm`, and the project's
-Python environment. The Pi should already be signed in to the same tailnet.
+The lab host needs smolvm, read/write access to `/dev/kvm`, and `uv`.
+The Pi should already be signed in to the same tailnet.
 smolvm installs into your lab account and pulls Alpine directly. See the
 [smolvm installation guide](https://www.smolmachines.com/docs/guides/skills/install).
 
-In a lab terminal, activate the project's Python environment and run this from
-the repo root. Leave this terminal running.
+In a lab terminal, run this from the repo root. Leave the server running.
 
 ```bash
-./start_flower_tailnet.sh api
+uv run detector-server --transport sock
 ```
+
+Socket mode binds to `~/.local/run/flower-detector/api.sock`. For local IPv4,
+use `uv run detector-server --transport ipv4` or omit the option to listen on
+`127.0.0.1:8000`.
 
 In a second lab terminal, run this from the repo root:
 
@@ -41,13 +44,10 @@ python -m flower_classifier.run_detector_client http://100.x.y.z:8000
 
 ## Manual setup
 
-In the first **lab host** terminal, activate the Python environment from the
-repo root and start FastAPI:
+In the first **lab host** terminal, start FastAPI from the repo root:
 
 ```bash
-install -d -m 700 "$HOME/.local/run/flower-detector"
-python -m uvicorn flower_classifier.detector_server.api:app \
-  --uds "$HOME/.local/run/flower-detector/api.sock"
+uv run detector-server --transport sock
 ```
 
 In another **lab host** terminal, check the socket. Create the VM once, then

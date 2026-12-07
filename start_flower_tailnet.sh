@@ -1,28 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-socket_dir="$HOME/.local/run/flower-detector"
-api_socket="$socket_dir/api.sock"
+api_socket="$HOME/.local/run/flower-detector/api.sock"
 machine=flower-tailnet
 
-case "${1:-gateway}" in
-    api)
-        install -d -m 700 "$socket_dir"
-        cd "$repo_dir"
-        exec python -m uvicorn flower_classifier.detector_server.api:app --uds "$api_socket"
-        ;;
-    gateway)
-        ;;
-    *)
-        printf 'Usage: %s [api|gateway]\n' "$0" >&2
-        exit 2
-        ;;
-esac
+if (( $# != 0 )); then
+    printf 'Usage: %s\nStart FastAPI separately with uv run detector-server --transport sock.\n' "$0" >&2
+    exit 2
+fi
 
 if ! curl -fsS --max-time 10 --unix-socket "$api_socket" \
     http://localhost/model-versions >/dev/null; then
-    printf 'Start %s api in a separate lab terminal first.\n' "$0" >&2
+    printf 'Run uv run detector-server --transport sock in a separate lab terminal first.\n' >&2
     exit 1
 fi
 
