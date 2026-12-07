@@ -11,7 +11,7 @@ from flower_classifier.config_IO.project_paths import (
     DATASET_CONFIG_PATH,
     TEST_DATASET_DIRECTORY,
 )
-from flower_classifier.detector_client import run_client_model_evaluations
+from flower_classifier.detector_client import run_client_evaluation, run_client_model_evaluations
 from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS
 
 
@@ -36,6 +36,10 @@ def main() -> None:
         help="Discover and evaluate server checkpoints (the default mode)",
     )
     selection.add_argument("--model", help="Evaluate one checkpoint by filename or run name")
+    selection.add_argument(
+        "--active-model", action="store_true",
+        help="Evaluate the model already loaded on the server",
+    )
     parser.add_argument(
         "--max-models", type=int, metavar="N",
         help="Evaluate at most N server checkpoints in filename order, after trial filtering (default: all matching checkpoints)",
@@ -49,6 +53,8 @@ def main() -> None:
         parser.error("--max-models must be positive")
     if args.model is not None and (args.max_models is not None or args.first_trial_only):
         parser.error("--model cannot be combined with --max-models or --first-trial-only")
+    if args.active_model and (args.max_models is not None or args.first_trial_only):
+        parser.error("--active-model cannot be combined with --max-models or --first-trial-only")
 
     # Run detector evaluation through the API server
     try:
@@ -57,13 +63,20 @@ def main() -> None:
         parser.error(f"Could not read class names from {DATASET_CONFIG_PATH}: {exc}")
 
     # Run metric evaluations and save reports to target directory
-    run_client_model_evaluations(
+    evaluation_options = dict(
         server_url=args.server_url,
         test_dir=args.test_dir,
         output_dir=args.output_dir,
         names=names,
         timeout=args.timeout,
         parameters=DEFAULT_EVALUATION_PARAMETERS,
+    )
+    if args.active_model:
+        run_client_evaluation(**evaluation_options)
+        return
+
+    run_client_model_evaluations(
+        **evaluation_options,
         model=args.model,
         max_models=args.max_models,
         first_trial_only=args.first_trial_only,

@@ -45,7 +45,8 @@ uv run detector-client http://100.x.y.z:8000
 The client discovers checkpoints on the server and evaluates them one at a time
 in filename order. Use `--max-models 3` to run up to three checkpoints, or
 `--model CHECKPOINT` to run a specific checkpoint. By default it runs every
-available checkpoint.
+available checkpoint. Use `--active-model` to evaluate only the checkpoint
+already loaded on the server. The command fails if no model is loaded.
 
 ## Run locally over IPv4
 
