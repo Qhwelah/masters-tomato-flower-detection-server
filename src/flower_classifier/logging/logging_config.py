@@ -6,8 +6,8 @@ from flower_classifier.config_IO import LOG_FILE_ROOT
 _yolo_file_handler: logging.FileHandler | None = None
 
 def setup_logging(
-    log_file: str | None = None, *, logger_name: str = "flower_training"
-) -> logging.Logger:
+    log_file: str | None = None, *, logger_name: str
+) -> None:
     global _yolo_file_handler
 
     # Define a default log name if not specified by caller.
@@ -62,5 +62,3 @@ def setup_logging(
         _yolo_file_handler = file_handler
 
     logger.info("Writing log to: '%s'", log_file)
-
-    return logger
