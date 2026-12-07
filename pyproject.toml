@@ -1,6 +1,6 @@
 [project]
 name = "flower-classifier"
-version = "0.4.0"
+version = "0.4.1"
 description = "YOLO-based flower classification with XAI"
 authors = [{ name = "qhwelah" }]
 requires-python = ">=3.10"
@@ -61,4 +61,5 @@ dev = [
 ]
 
 [project.scripts]
-detector-server = "flower_classifier:run_api"
+detector-server = "flower_classifier.run_detector_server:main"
+detector-client = "flower_classifier.run_detector_client:main"
