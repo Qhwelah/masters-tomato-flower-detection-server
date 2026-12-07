@@ -42,6 +42,11 @@ curl -fsS http://100.x.y.z:8000/model-versions
 uv run detector-client http://100.x.y.z:8000
 ```
 
+The client discovers checkpoints on the server and evaluates them one at a time
+in filename order. Use `--max-models 3` to run up to three checkpoints, or
+`--model CHECKPOINT` to run a specific checkpoint. By default it runs every
+available checkpoint.
+
 ## Run locally over IPv4
 
 Start the server in one terminal and run the client in a second terminal on
