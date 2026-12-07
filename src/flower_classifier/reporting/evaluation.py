@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flower_classifier.evaluation_parameters import DEFAULT_EVALUATION_PARAMETERS, EvaluationParameters
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("flower_training")
 
 
 def _json_default(value):

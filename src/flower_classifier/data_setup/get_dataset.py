@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 from flower_classifier.config_IO import PROJECT_ROOT
 
-logger = logging.getLogger(f"flower_classifier.{__name__}")
+logger = logging.getLogger("flower_training")
 
 # path = Path(__file__).resolve().parent
 # while path.name != "src" and path != path.parent:
