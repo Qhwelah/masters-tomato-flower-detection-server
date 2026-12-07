@@ -36,6 +36,25 @@ async def log_request(request: Request, call_next):
     return response
 
 
+@app.get("/health/cuda", summary="Run a CUDA smoke test.")
+def check_cuda() -> dict[str, str]:
+    """Execute a CUDA operation and read its result back on the host."""
+    import torch
+
+    try:
+        if not torch.cuda.is_available():
+            raise HTTPException(status_code=503, detail="CUDA is unavailable to PyTorch.")
+
+        device = torch.device("cuda", torch.cuda.current_device())
+        value = torch.ones(1, device=device)
+        if (value + value).item() != 2:
+            raise RuntimeError("CUDA smoke test returned an unexpected result.")
+        return {"status": "ok", "device": str(device), "name": torch.cuda.get_device_name(device)}
+    except RuntimeError as exc:
+        logger.exception("CUDA smoke test failed")
+        raise HTTPException(status_code=503, detail="CUDA smoke test failed. See server logs.") from exc
+
+
 @app.get(
     "/model-versions",
     operation_id="list_model_versions",
@@ -141,4 +160,5 @@ def post_classify_image(image: UploadFile):
         "inference_latency": result.inference_latency_ms,
         "classification_latency": result.classification_latency_ms,
         "active_model": result.active_model,
+        "inference_device": result.inference_device,
     }

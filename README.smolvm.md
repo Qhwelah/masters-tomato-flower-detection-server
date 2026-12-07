@@ -42,6 +42,16 @@ curl -fsS http://100.x.y.z:8000/model-versions
 uv run detector-client http://100.x.y.z:8000
 ```
 
+To verify CUDA on the lab host from the Pi, run:
+
+```bash
+curl -fsS http://100.x.y.z:8000/health/cuda
+```
+
+The endpoint runs a PyTorch CUDA operation and returns the GPU name on success
+or HTTP 503 if the check fails. The evaluation report shows the device YOLO
+used for prediction.
+
 The client discovers checkpoints on the server and evaluates them one at a time
 in filename order. Use `--max-models 3` to run up to three checkpoints, or
 `--model CHECKPOINT` to run a specific checkpoint. By default it runs every
