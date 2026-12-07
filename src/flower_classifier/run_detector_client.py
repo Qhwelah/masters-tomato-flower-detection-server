@@ -7,7 +7,6 @@ import yaml
 
 from flower_classifier.config_IO import load_class_names
 from flower_classifier.config_IO.project_paths import (
-    CLIENT_RESULTS_DIRECTORY,
     DATASET_CONFIG_PATH,
     TEST_DATASET_DIRECTORY,
 )
@@ -27,7 +26,8 @@ def main() -> None:
     )
     parser.add_argument(
         "output_dir", nargs="?", type=Path,
-        help=f"New evaluation run directory (default: a numbered, timestamped folder under {CLIENT_RESULTS_DIRECTORY})",
+        help="New evaluation run directory (default: a numbered, timestamped folder under "
+        "results/local-evaluation for loopback URLs or results/remote-evaluation for other URLs)",
     )
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
     selection = parser.add_mutually_exclusive_group()

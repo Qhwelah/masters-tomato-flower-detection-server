@@ -178,7 +178,7 @@ def _run_evaluations(
     # Prepare a fresh run directory.
     test_dir = Path(test_dir)
     if output_dir is None:
-        output_dir = create_run_directory()
+        output_dir = create_run_directory(server_url)
     else:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=False)
