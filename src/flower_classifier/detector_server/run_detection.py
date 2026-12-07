@@ -27,6 +27,7 @@ class DetectionResult:
     inference_latency_ms: float
     classification_latency_ms: float
     active_model: str | None
+    inference_device: str
 
 
 def run_detection_on_image(target_image: Image) -> DetectionResult:
@@ -68,4 +69,5 @@ def run_detection_on_image(target_image: Image) -> DetectionResult:
             inference_latency_ms=inference_latency_ms,
             classification_latency_ms=classification_latency_ms,
             active_model=state.active_model,
+            inference_device=str(model.predictor.device),
         )

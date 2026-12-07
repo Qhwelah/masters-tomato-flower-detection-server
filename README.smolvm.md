@@ -12,6 +12,23 @@ The Pi should already be signed in to the same tailnet.
 smolvm installs into your lab account and pulls Alpine directly. See the
 [smolvm installation guide](https://www.smolmachines.com/docs/guides/skills/install).
 
+On Raspberry Pi OS Lite, install `libgl1` before starting the detector client.
+The OpenCV Python package needs the `libGL.so.1` library it provides.
+
+```bash
+sudo apt update
+sudo apt install libgl1
+```
+
+On a Debian or Ubuntu lab host, install `tmux` if you want capability for the detector 
+server to keep running when you disconnect from SSH:
+
+```bash
+sudo apt update
+sudo apt install tmux
+```
+
+
 In a lab terminal, run this from the repo root. Leave the server running.
 
 ```bash
@@ -41,6 +58,22 @@ printed by the script.
 curl -fsS http://100.x.y.z:8000/model-versions
 uv run detector-client http://100.x.y.z:8000
 ```
+
+To verify CUDA on the lab host from the Pi, run:
+
+```bash
+curl -fsS http://100.x.y.z:8000/health/cuda
+```
+
+The endpoint runs a PyTorch CUDA operation and returns the GPU name on success
+or HTTP 503 if the check fails. The evaluation report shows the device YOLO
+used for prediction.
+
+The client discovers checkpoints on the server and evaluates them one at a time
+in filename order. Use `--max-models 3` to run up to three checkpoints, or
+`--model CHECKPOINT` to run a specific checkpoint. By default it runs every
+available checkpoint. Use `--active-model` to evaluate only the checkpoint
+already loaded on the server. The command fails if no model is loaded.
 
 ## Run locally over IPv4
 

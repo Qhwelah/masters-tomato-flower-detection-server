@@ -49,6 +49,19 @@ def _collect_responses(
                 response = client.post(CLASSIFY_ENDPOINT, files={"image": (image.name, upload)})
                 round_trip_ms = (perf_counter() - start) * 1000
             response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            detail = None
+            try:
+                error_payload = exc.response.json()
+            except ValueError:
+                pass
+            else:
+                if isinstance(error_payload, dict):
+                    detail = error_payload.get("detail")
+            message = f"Classification request failed for {image.name}: {exc}"
+            if detail:
+                message += f"\nServer detail: {detail}"
+            raise RuntimeError(message) from exc
         except httpx.HTTPError as exc:
             raise RuntimeError(f"Classification request failed for {image.name}: {exc}") from exc
 
@@ -165,7 +178,7 @@ def _run_evaluations(
     # Prepare a fresh run directory.
     test_dir = Path(test_dir)
     if output_dir is None:
-        output_dir = create_run_directory()
+        output_dir = create_run_directory(server_url)
     else:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=False)
@@ -174,6 +187,18 @@ def _run_evaluations(
     run_started = perf_counter()
     try:
         with httpx.Client(base_url=server_url, timeout=timeout) as client:
+            active_model = None
+            if not discover_models:
+                response = client.get("/get-active-model")
+                response.raise_for_status()
+                active_model = response.json()["active_model"]
+                if active_model is None:
+                    raise RuntimeError(
+                        "No YOLO model is loaded on the server. "
+                        "Use --model CHECKPOINT to load and evaluate one. "
+                        "GET /model-versions lists available checkpoints."
+                    )
+
             # Configure inference before uploading any images.
             requested = parameters.model_dump()
             response = client.put("/evaluation-parameters", json=requested)
@@ -183,7 +208,7 @@ def _run_evaluations(
             logger.info("Evaluation parameters: %s", json.dumps(requested))
 
             if not discover_models:
-                return [_evaluate_model(client, test_dir, output_dir, names, parameters)]
+                return [_evaluate_model(client, test_dir, output_dir, names, parameters, active_model)]
 
             selected = _select_models(client, model, max_models, first_trial_only)
             logger.info("Models selected for evaluation: %s", ", ".join(selected))

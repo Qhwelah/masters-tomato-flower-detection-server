@@ -7,7 +7,6 @@ import yaml
 
 from flower_classifier.config_IO import load_class_names
 from flower_classifier.config_IO.project_paths import (
-    CLIENT_RESULTS_DIRECTORY,
     DATASET_CONFIG_PATH,
     TEST_DATASET_DIRECTORY,
 )
@@ -27,18 +26,23 @@ def main() -> None:
     )
     parser.add_argument(
         "output_dir", nargs="?", type=Path,
-        help=f"New evaluation run directory (default: a numbered, timestamped folder under {CLIENT_RESULTS_DIRECTORY})",
+        help="New evaluation run directory (default: a numbered, timestamped folder under "
+        "results/local-evaluation for loopback URLs or results/remote-evaluation for other URLs)",
     )
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument(
         "--all-models", action="store_true",
-        help="Evaluate all server checkpoints (default: evaluate the active model)",
+        help="Discover and evaluate server checkpoints (the default mode)",
     )
     selection.add_argument("--model", help="Evaluate one checkpoint by filename or run name")
+    selection.add_argument(
+        "--active-model", action="store_true",
+        help="Evaluate the model already loaded on the server",
+    )
     parser.add_argument(
         "--max-models", type=int, metavar="N",
-        help="Evaluate at most N server checkpoints in filename order, after trial filtering",
+        help="Evaluate at most N server checkpoints in filename order, after trial filtering (default: all matching checkpoints)",
     )
     parser.add_argument(
         "--first-trial-only", action="store_true",
@@ -49,6 +53,8 @@ def main() -> None:
         parser.error("--max-models must be positive")
     if args.model is not None and (args.max_models is not None or args.first_trial_only):
         parser.error("--model cannot be combined with --max-models or --first-trial-only")
+    if args.active_model and (args.max_models is not None or args.first_trial_only):
+        parser.error("--active-model cannot be combined with --max-models or --first-trial-only")
 
     # Run detector evaluation through the API server
     try:
@@ -65,15 +71,16 @@ def main() -> None:
         timeout=args.timeout,
         parameters=DEFAULT_EVALUATION_PARAMETERS,
     )
-    if args.all_models or args.model is not None or args.max_models is not None or args.first_trial_only:
-        run_client_model_evaluations(
-            **evaluation_options,
-            model=args.model,
-            max_models=args.max_models,
-            first_trial_only=args.first_trial_only,
-        )
-    else:
+    if args.active_model:
         run_client_evaluation(**evaluation_options)
+        return
+
+    run_client_model_evaluations(
+        **evaluation_options,
+        model=args.model,
+        max_models=args.max_models,
+        first_trial_only=args.first_trial_only,
+    )
 
 
 if __name__ == "__main__":

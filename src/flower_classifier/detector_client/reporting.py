@@ -16,10 +16,12 @@ def write_evaluation_report(
 ) -> Path:
     """Write split-level metrics, per-image scores, and a Markdown summary."""
     rows = []
+    devices = set()
     for image, scores in image_metrics.items():
         record_path = output_dir / "responses" / f"{Path(image).stem}.json"
         record = json.loads(record_path.read_text(encoding="utf-8"))
         response = record["response"]
+        devices.add(response.get("inference_device") or "unreported")
         rows.append({
             "image": image,
             "model": response["active_model"],
@@ -46,6 +48,7 @@ def write_evaluation_report(
         "",
         f"- Run `{output_dir.name}`",
         f"- Model `{rows[0]['model']}`",
+        f"- Inference device {', '.join(sorted(devices))}",
         f"- Test images {len(rows)}",
         "",
         "## Test split metrics",

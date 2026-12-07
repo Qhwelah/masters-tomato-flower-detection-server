@@ -1,7 +1,9 @@
 """Allocate run directories and save detector responses on the edge device."""
 
 from collections.abc import Mapping
+from ipaddress import ip_address
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flower_classifier.config_IO.project_paths import CLIENT_RESULTS_DIRECTORY
 from flower_classifier.run_directories import create_run_directory as _create_run_directory
@@ -27,5 +29,14 @@ def save_detection_response(
     return output
 
 
-def create_run_directory() -> Path:
-    return _create_run_directory(CLIENT_RESULTS_DIRECTORY)
+def create_run_directory(server_url: str = "") -> Path:
+    """Allocate a run under local-evaluation for a loopback server URL."""
+    hostname = urlsplit(server_url).hostname or ""
+    try:
+        is_loopback = ip_address(hostname).is_loopback
+    except ValueError:
+        is_loopback = hostname.rstrip(".") == "localhost"
+    parent = CLIENT_RESULTS_DIRECTORY
+    if is_loopback:
+        parent = parent.with_name("local-evaluation")
+    return _create_run_directory(parent)
