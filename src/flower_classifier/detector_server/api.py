@@ -3,18 +3,29 @@ import logging
 from fastapi import FastAPI, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from flower_classifier.detector_server import (
-    NoModelLoadedError,
-    UnsupportedModelTaskError,
-    get_active_model as retrieve_active_model,
-    load_model,
-    run_detection_on_image,
-)
 from flower_classifier.evaluation_parameters import EvaluationParameters
 import flower_classifier.state as state
 
+from .load_model import get_active_model as retrieve_active_model
+from .load_model import list_model_versions, load_model
+from .run_detection import (
+    NoModelLoadedError,
+    UnsupportedModelTaskError,
+    run_detection_on_image,
+)
+
 logger = logging.getLogger(f"flower_server.{__name__}")
 app = FastAPI()
+
+
+@app.get(
+    "/model-versions",
+    operation_id="list_model_versions",
+    summary="List the YOLO model versions available on the server.",
+    description="Each filename can be passed as which_model to POST /load-yolo-model.",
+)
+def get_model_versions() -> dict[str, list[str]]:
+    return {"model_versions": list_model_versions()}
 
 
 @app.get(
