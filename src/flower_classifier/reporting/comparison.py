@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
+from flower_classifier.run_directories import create_run_directory
+
 
 def _model_version_and_scale(model: str) -> tuple[str, str]:
     match = re.fullmatch(r"yolo(v?\d+)([nslmx])(u?)", model, re.IGNORECASE)
@@ -21,35 +23,53 @@ def _version_sort_key(version: str) -> tuple[float, str]:
 
 
 def get_latest_summary_csv(results_dir: str | Path) -> Path:
-    """Return summary.csv from the newest timestamped evaluation directory.
-
-    Uses directory timestamps rather than file modification times. Ignores
-    unrelated folders and timestamped folders that have no summary.csv yet.
-    """
+    """Return the newest numbered evaluation summary, including legacy summaries as a fallback."""
     results_dir = Path(results_dir).expanduser().resolve()
-    candidates = []
+    numbered = []
+    legacy = []
     for folder in results_dir.iterdir():
-        if not folder.is_dir():
+        summary = folder / "summary.csv"
+        if not summary.is_file():
+            continue
+        match = re.fullmatch(r"run-([0-9]+)-[0-9]{8}T[0-9]{2}Z", folder.name)
+        if match:
+            numbered.append((int(match[1]), summary))
             continue
         try:
             timestamp = datetime.strptime(folder.name, "%Y%m%d_%H%M%S_%f")
         except ValueError:
             continue
-        summary = folder / "summary.csv"
-        if summary.is_file():
-            candidates.append((timestamp, summary))
-    if not candidates:
-        raise FileNotFoundError(f"No timestamped evaluation summaries found in {results_dir}")
-    return max(candidates)[1]
+        legacy.append((timestamp, summary))
+    if numbered:
+        return max(numbered)[1]
+    if legacy:
+        return max(legacy)[1]
+    raise FileNotFoundError(f"No evaluation summaries found in {results_dir}")
 
 
 def comparison_graph_path(
-    summary_csv: str | Path, metric: str, statistic: str, extension: str = "png"
+    summary_csv: str | Path,
+    metric: str,
+    statistic: str,
+    extension: str = "png",
+    *,
+    output_dir: Path | None = None,
 ) -> Path:
-    """Return the path of a comparison graph saved beside the summary."""
+    """Return the graph path, looking up the newest saved graph by default."""
     metric_name = metric.split("/")[-1]
     filename = metric_name.replace("(", "").replace(")", "")
-    return Path(summary_csv).expanduser().resolve().parent / f"{filename}_{statistic}_graph.{extension}"
+    graph_name = f"{filename}_{statistic}_graph.{extension}"
+    if output_dir is not None:
+        return output_dir / graph_name
+
+    directory = Path(summary_csv).expanduser().resolve().parent
+    candidates = []
+    for folder in (directory / "comparisons").glob("run-*"):
+        graph = folder / graph_name
+        match = re.fullmatch(r"run-([0-9]+)-[0-9]{8}T[0-9]{2}Z", folder.name)
+        if match and graph.is_file():
+            candidates.append((int(match[1]), graph))
+    return max(candidates)[1] if candidates else directory / graph_name
 
 
 def compare_model_results(
@@ -59,6 +79,7 @@ def compare_model_results(
     graph_metrics: Sequence[str] = ("metrics/mAP50-95(B)",),
     expected_trials: int = 3,
     csv_aggregations: Sequence[str] = ("count", "mean", "median", "std", "min", "max"),
+    output_dir: Path | None = None,
 ):
     """Save model statistics and a comparison graph without running inference.
 
@@ -70,7 +91,7 @@ def compare_model_results(
     with bars grouped by YOLO version and colored by scale. Incomplete
     groups are included with a warning and their actual count.
     Returns (statistics_dataframe, figures), with figures in graph_metrics order.
-    Outputs sit beside summary.csv.
+    By default, outputs go into a fresh numbered run under comparisons/ beside summary.csv.
     """
     import matplotlib.pyplot as plt
     import pandas as pd
@@ -157,7 +178,9 @@ def compare_model_results(
             f"Expected {expected_trials} successful trials per model; actual counts: {incomplete.to_dict()}",
             stacklevel=2,
         )
-    stats.to_csv(summary_csv.parent / "model_statistics.csv")
+    if output_dir is None:
+        output_dir = create_run_directory(summary_csv.parent / "comparisons")
+    stats.to_csv(output_dir / "model_statistics.csv")
 
     figures = []
     for plot_metric in graph_metrics:
@@ -199,6 +222,9 @@ def compare_model_results(
         ax.legend()
         ax.grid(axis="y", alpha=0.2)
         for extension in ("png", "svg"):
-            fig.savefig(comparison_graph_path(summary_csv, metric_name, graph_statistic, extension), dpi=200)
+            graph_path = comparison_graph_path(
+                summary_csv, metric_name, graph_statistic, extension, output_dir=output_dir
+            )
+            fig.savefig(graph_path, dpi=200)
         figures.append(fig)
     return stats, figures
