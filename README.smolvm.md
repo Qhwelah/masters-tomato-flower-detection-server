@@ -99,6 +99,38 @@ tailscale --socket=/run/tailscaled.sock serve --bg \
 tailscale --socket=/run/tailscaled.sock ip -4
 ```
 
+## Shut down or remove the gateway
+
+For a routine shutdown, run this on the **lab host**, then press Ctrl+C in
+the FastAPI terminal. Stopping the VM keeps its disk and Tailscale login for
+the next run.
+
+```bash
+smolvm machine stop --name flower-tailnet
+```
+
+To remove the gateway permanently, log it out while the VM is running, then
+stop and delete it from the **lab host**. If it is already stopped, start it
+and run `./start_flower_tailnet.sh` to bring up `tailscaled` before logging out.
+
+```bash
+smolvm machine exec --name flower-tailnet -- \
+  tailscale --socket=/run/tailscaled.sock logout
+smolvm machine stop --name flower-tailnet
+smolvm machine delete --name flower-tailnet --force
+```
+
+Deletion discards the VM's installed packages and local state. If the VM is
+already gone or logout fails, remove the old `flower-detector-lab` device
+from the Tailscale admin console. The next rebuild will need a fresh sign-in.
+See the [smolvm Tailscale cleanup guide](https://smolmachines.com/docs/guides/tailscale#leave-the-tailnet).
+
+After FastAPI has stopped, you can remove its socket if it was left behind:
+
+```bash
+rm -f -- "$HOME/.local/run/flower-detector/api.sock"
+```
+
 ## If a step stalls
 
 - If `tailscale up` waits silently, retry from the interactive guest shell.
