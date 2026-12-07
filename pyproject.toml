@@ -61,4 +61,4 @@ dev = [
 ]
 
 [project.scripts]
-detector-server = "flower_classifier:run_api"
+detector-server = "flower_classifier.run_detector_server:main"
