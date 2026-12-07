@@ -92,19 +92,9 @@ def run_client_evaluation(
     else:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=False)
-    labels_dir = output_dir / "labels"
-    predictions_dir = output_dir / "predictions"
-
     setup_logging(log_file=str(output_dir / "run.log"), logger_name="flower_client")
     logger.info("Started client evaluation")
     try:
-        # Check that every image has a truth label.
-        evaluator = TextDetectionEvaluator(test_dir, names, labels_dir=labels_dir)
-        for image in evaluator.images:
-            label = test_dir / "labels" / f"{image.stem}.txt"
-            if not label.is_file():
-                raise FileNotFoundError(f"Missing ground-truth label for {image.name}: {label}")
-
         with httpx.Client(base_url=server_url, timeout=timeout) as client:
             # Configure inference before uploading any images.
             requested = parameters.model_dump()
@@ -114,21 +104,35 @@ def run_client_evaluation(
                 raise RuntimeError("Server did not confirm the requested evaluation parameters.")
             logger.info("Evaluation parameters: %s", json.dumps(requested))
 
-            # Upload images one at a time and save each response.
-            _collect_responses(client, evaluator.images, test_dir / "labels", output_dir, parameters)
-
-        # After all detections finish, match the saved predictions to the labels.
-        for image in evaluator.images:
-            prediction = predictions_dir / f"{image.stem}.txt"
-            evaluator.add_prediction(image.name, prediction.read_text(encoding="utf-8"))
-
-        # Compute and save metrics for the full test split.
-        results = evaluator.compute()
-        metrics = {name: float(value) for name, value in results.results_dict.items()}
-        report = write_evaluation_report(output_dir, metrics, results.box.image_metrics)
-        logger.info("Scoring complete. Report saved to %s", report)
-        return metrics
+            return _evaluate_model(client, test_dir, output_dir, names, parameters)
 
     except Exception:
         logger.exception("Run failed")
         raise
+
+
+def _evaluate_model(
+    client: httpx.Client,
+    test_dir: Path,
+    output_dir: Path,
+    names: Mapping[int, str] | Sequence[str],
+    parameters: EvaluationParameters,
+) -> dict[str, float]:
+    evaluator = TextDetectionEvaluator(test_dir, names, labels_dir=output_dir / "labels")
+    source_labels = test_dir / "labels"
+    for image in evaluator.images:
+        label = source_labels / f"{image.stem}.txt"
+        if not label.is_file():
+            raise FileNotFoundError(f"Missing ground-truth label for {image.name}: {label}")
+
+    _collect_responses(client, evaluator.images, source_labels, output_dir, parameters)
+
+    for image in evaluator.images:
+        prediction = output_dir / "predictions" / f"{image.stem}.txt"
+        evaluator.add_prediction(image.name, prediction.read_text(encoding="utf-8"))
+
+    results = evaluator.compute()
+    metrics = {name: float(value) for name, value in results.results_dict.items()}
+    report = write_evaluation_report(output_dir, metrics, results.box.image_metrics)
+    logger.info("Scoring complete. Report saved to %s", report)
+    return metrics
