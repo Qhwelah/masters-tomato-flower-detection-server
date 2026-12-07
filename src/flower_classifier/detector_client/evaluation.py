@@ -18,7 +18,7 @@ from .artifacts import create_run_directory, save_detection_response
 from .reporting import write_evaluation_report
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("flower_client")
 
 
 def _collect_responses(
@@ -95,7 +95,7 @@ def run_client_evaluation(
     labels_dir = output_dir / "labels"
     predictions_dir = output_dir / "predictions"
 
-    setup_logging(log_file=str(output_dir / "run.log"))
+    setup_logging(log_file=str(output_dir / "run.log"), logger_name="flower_client")
     logger.info("Started client evaluation")
     try:
         # Check that every image has a truth label.
