@@ -17,6 +17,7 @@ data/downloads/
 flower-classifier/outputs/
 runs/
 test_results/
+results/
 *.log
 
 # Output binaries
