@@ -63,3 +63,4 @@ dev = [
 [project.scripts]
 detector-server = "flower_classifier.run_detector_server:main"
 detector-client = "flower_classifier.run_detector_client:main"
+detector-report = "flower_classifier.reporting.client_latency:main"
