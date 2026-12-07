@@ -11,7 +11,7 @@ def run_api():
     setup_uvicorn_logger()
 
     uvicorn.run(
-        "flower_classifier.detector_api:app",
+        "flower_classifier.detector_server.api:app",
         host="127.0.0.1",
         port=HOST_PORT_NUM,
         #reload=False,
