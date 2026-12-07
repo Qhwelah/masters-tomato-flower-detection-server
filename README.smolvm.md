@@ -88,6 +88,33 @@ uv run detector-server --transport ipv4
 uv run detector-client http://127.0.0.1:8000
 ```
 
+## Compare latency across models
+
+Bring the saved local and remote evaluation results onto the same machine,
+then run:
+
+```bash
+uv run detector-report --local results/local-evaluation --remote results/remote-evaluation
+```
+
+Each input can be a results directory, a specific run directory, or a
+`per_image.csv` file. Use just `--local` or `--remote` if only one mode is
+available. Point to specific runs when a results directory mixes hardware or
+evaluation settings. The report uses saved timings without rerunning inference.
+
+The command prints a new report directory under `results/client-comparisons`.
+It contains PNG and SVG charts, CSV summaries, and a widescreen
+`latency_slides.pdf` with one slide per supplied mode. The graphs group bars
+by YOLO version and color them by scale. Full bar height is the time from the
+client's classification request to receiving the response. The solid portion
+is YOLO inference. Both graphs use the same latency axis when generated
+together.
+
+By default the report averages per-image timings within each completed
+checkpoint run, then averages those run means for each model. Each run gets
+equal weight. Use `--statistic median` to take the median at both steps.
+The CSVs also include the server-side classification time.
+
 ## Manual setup
 
 In the first **lab host** terminal, start FastAPI from the repo root:
