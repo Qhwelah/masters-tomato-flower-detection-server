@@ -51,6 +51,12 @@ def setup_logging(
     logger.addHandler(file_handler)
     logger.addHandler(console_handler)
 
+    # Route shared helpers to the most recently configured workflow.
+    shared_logger = logging.getLogger("flower_shared")
+    shared_logger.setLevel(logger.level)
+    shared_logger.propagate = False
+    shared_logger.handlers[:] = logger.handlers
+
     if logger_name in ("flower_training", "flower_server"):
         yolo_logger.addHandler(file_handler)
         _yolo_file_handler = file_handler
