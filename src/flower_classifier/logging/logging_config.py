@@ -1,34 +1,41 @@
 import logging
-import os, sys
+import sys
 from pathlib import Path
-from ultralytics.utils import LOGGER as YOLO_LOGGER
-from flower_classifier.config_IO import PROJECT_ROOT, LOG_FILE_ROOT
+from flower_classifier.config_IO import LOG_FILE_ROOT
 
-BASE_LOGGER_NAME = "flower_classifier"
+_yolo_file_handler: logging.FileHandler | None = None
 
-def setup_logging(log_file: str|None = None) -> logging.Logger:
+def setup_logging(
+    log_file: str | None = None, *, logger_name: str
+) -> None:
+    global _yolo_file_handler
 
     # Define a default log name if not specified by caller.
     if not log_file:
         log_file = str(LOG_FILE_ROOT / "flower_classifier.log")
 
     log_path = Path(log_file)
-    #os.makedirs(os.path.dirname(log_file), exist_ok=True)
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     formatter = logging.Formatter(
-        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        '%(asctime)s - %(name)s - %(filename)s:%(lineno)d - %(levelname)s - %(message)s'
     )
 
     # Main app logger
-    logger = logging.getLogger(BASE_LOGGER_NAME)
+    logger = logging.getLogger(logger_name)
     logger.setLevel(logging.DEBUG)
     logger.propagate = False
 
-    # Detach the previous run's handlers from both loggers.
+    if logger_name in ("flower_training", "flower_server"):
+        from ultralytics.utils import LOGGER as yolo_logger
+
+        # Ultralytics uses one process-wide logger. Route it to the active model workflow.
+        if _yolo_file_handler is not None:
+            yolo_logger.removeHandler(_yolo_file_handler)
+
+    # Detach the previous run's handlers for this workflow.
     for handler in logger.handlers[:]:
         logger.removeHandler(handler)
-        YOLO_LOGGER.removeHandler(handler)
         handler.close()
 
     # File handler: overwrite each run
@@ -44,11 +51,14 @@ def setup_logging(log_file: str|None = None) -> logging.Logger:
     logger.addHandler(file_handler)
     logger.addHandler(console_handler)
 
-    # Attach SAME file handler to Ultralytics logger
-    # Avoid duplicate attachment if this function is rerun
-    if file_handler not in YOLO_LOGGER.handlers:
-        YOLO_LOGGER.addHandler(file_handler)
+    # Route shared helpers to the most recently configured workflow.
+    shared_logger = logging.getLogger("flower_shared")
+    shared_logger.setLevel(logger.level)
+    shared_logger.propagate = False
+    shared_logger.handlers[:] = logger.handlers
+
+    if logger_name in ("flower_training", "flower_server"):
+        yolo_logger.addHandler(file_handler)
+        _yolo_file_handler = file_handler
 
     logger.info("Writing log to: '%s'", log_file)
-
-    return logger

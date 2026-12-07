@@ -5,7 +5,7 @@ from pathlib import Path
 import flower_classifier.state as state
 from flower_classifier.config_IO import MODELS_DIRECTORY
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(f"flower_server.{__name__}")
 
 
 def get_active_model():

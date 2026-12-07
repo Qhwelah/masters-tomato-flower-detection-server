@@ -8,7 +8,7 @@ import os
 import logging
 from flower_classifier.config_IO import PROJECT_ROOT
 
-logger = logging.getLogger(f"flower_classifier.{__name__}")
+logger = logging.getLogger(f"flower_training.{__name__}")
 
 
 def make_val_and_test_sets(
