@@ -60,6 +60,7 @@ def write_latency_comparison(
     local: str | Path | None = None,
     remote: str | Path | None = None,
     statistic: str = "mean",
+    combined: bool = False,
     output_dir: str | Path | None = None,
 ) -> Path:
     """Export CSV summaries, per-mode PNG/SVG graphs, and a PDF slide per mode.
@@ -76,6 +77,8 @@ def write_latency_comparison(
     if statistic not in {"mean", "median"}:
         raise ValueError("statistic must be mean or median.")
     sources = {"local": local, "remote": remote}
+    if combined and (local is None or remote is None):
+        raise ValueError("--combined requires both --local and --remote.")
     if all(source is None for source in sources.values()):
         raise ValueError("Provide a local or remote evaluation source.")
 
@@ -102,6 +105,7 @@ def write_latency_comparison(
         key=lambda column: column.map(positions_by_column[column.name])
         if column.name in positions_by_column else column,
     )
+    positions_by_version = positions_by_column["version"]
     width = 0.8 / len(scales)
     y_max = stats["round_trip_ms"].max() * 1.1 or 1
 
@@ -114,25 +118,41 @@ def write_latency_comparison(
     trials.to_csv(destination / "trial_latency.csv", index=False)
     stats.to_csv(destination / "model_latency.csv", index=False)
     with PdfPages(destination / "latency_slides.pdf") as slides:
-        for mode, label in _MODES.items():
-            rows = stats.loc[stats["mode"] == mode]
-            if rows.empty:
-                continue
+        charts = [(mode, label, [mode]) for mode, label in _MODES.items() if sources[mode] is not None]
+        if combined:
+            charts.append(("combined", "Local vs remote", list(_MODES)))
+        for name, label, modes in charts:
+            paired = len(modes) == 2
+            bar_width = width * 0.44 if paired else width
             fig, ax = plt.subplots(figsize=(12.8, 7.2), layout="constrained")
             try:
-                for index, scale in enumerate(scales):
-                    scale_rows = rows.loc[rows["scale"] == scale]
-                    offset = (index - (len(scales) - 1) / 2) * width
-                    positions = [versions.index(version) + offset for version in scale_rows["version"]]
-                    color = SCALE_COLORS[scale]
-                    ax.bar(positions, scale_rows["round_trip_ms"], width=width, color=color,
-                           alpha=0.35, edgecolor=color)
-                    ax.bar(positions, scale_rows["inference_ms"], width=width, color=color)
+                for mode, center in zip(modes, (-0.21, 0.21) if paired else (0,)):
+                    rows = stats.loc[stats["mode"] == mode]
+                    if paired:
+                        for x in positions_by_version.values():
+                            ax.text(x + center, -0.025, mode.title(), ha="center", va="top",
+                                    transform=ax.get_xaxis_transform())
+                    for index, scale in enumerate(scales):
+                        scale_rows = rows.loc[rows["scale"] == scale]
+                        offset = center + (index - (len(scales) - 1) / 2) * bar_width
+                        positions = scale_rows["version"].map(positions_by_version) + offset
+                        totals = ax.bar(positions, scale_rows["round_trip_ms"], width=bar_width,
+                                        color=SCALE_COLORS[scale], alpha=0.35, edgecolor=SCALE_COLORS[scale])
+                        ax.bar(positions, scale_rows["inference_ms"], width=bar_width, color=SCALE_COLORS[scale])
+                        if paired:
+                            ax.bar_label(totals, fmt="%.0f", fontsize=8, padding=3)
+                            for missing in set(versions) - set(scale_rows["version"]):
+                                ax.text(positions_by_version[missing] + offset, y_max * 0.01,
+                                        "N/A", ha="center", fontsize=8)
 
                 ax.set_xticks(range(len(versions)), versions)
-                ax.set_xlabel("YOLO model version")
+                if paired:
+                    ax.tick_params(axis="x", pad=26, length=0, labelsize=12)
+                    for x in range(len(versions) - 1):
+                        ax.axvline(x + 0.5, color="0.88", linewidth=1)
                 ax.set_ylabel("Latency (ms/image)")
-                ax.set_title(f"{label} — {statistic.capitalize()} classification latency")
+                metric = "round-trip and inference latency" if paired else "classification latency"
+                ax.set_title(f"{label} — {statistic.capitalize()} {metric}")
                 ax.set_ylim(0, y_max)
                 ax.set_axisbelow(True)
                 ax.grid(axis="y", alpha=0.2)
@@ -147,7 +167,7 @@ def write_latency_comparison(
                 ax.legend(handles=[*scale_handles, *timing_handles], loc="lower center",
                           bbox_to_anchor=(0.5, -0.22), ncols=min(4, len(scale_handles) + 2))
                 for extension in ("png", "svg"):
-                    fig.savefig(destination / f"detection-{mode}_latency.{extension}", dpi=200)
+                    fig.savefig(destination / f"detection-{name}_latency.{extension}", dpi=200)
                 slides.savefig(fig)
             finally:
                 plt.close(fig)
@@ -158,6 +178,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--local", type=Path, help="Local run directory, results tree, or per-image CSV")
     parser.add_argument("--remote", type=Path, help="Remote run directory, results tree, or per-image CSV")
+    parser.add_argument("--combined", action="store_true",
+                        help="Add a grouped chart comparing local and remote results on one axis")
     parser.add_argument("--statistic", choices=("mean", "median"), default="mean")
     parser.add_argument("--output-dir", type=Path, help="New directory for the graphs, CSVs, and slide PDF")
     args = parser.parse_args()

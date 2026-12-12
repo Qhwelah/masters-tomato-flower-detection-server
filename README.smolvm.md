@@ -97,6 +97,12 @@ then run:
 uv run detector-report --local results/local-evaluation --remote results/remote-evaluation
 ```
 
+Add `--combined` to include a third chart in the PDF and export
+`detection-combined_latency.png` and `.svg` alongside the separate charts.
+This option requires both sources. Each YOLO version groups local scales on
+the left and remote scales on the right. Labels show rounded round-trip
+milliseconds per image. N/A marks a missing result.
+
 Each input can be a results directory, a specific run directory, or a
 `per_image.csv` file. Use just `--local` or `--remote` if only one mode is
 available. Point to specific runs when a results directory mixes hardware or
