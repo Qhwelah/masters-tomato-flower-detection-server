@@ -139,8 +139,8 @@ def write_latency_comparison(
                         totals = ax.bar(positions, scale_rows["round_trip_ms"], width=bar_width,
                                         color=SCALE_COLORS[scale], alpha=0.35, edgecolor=SCALE_COLORS[scale])
                         ax.bar(positions, scale_rows["inference_ms"], width=bar_width, color=SCALE_COLORS[scale])
+                        ax.bar_label(totals, fmt="%.0f", fontsize=8, padding=3)
                         if paired:
-                            ax.bar_label(totals, fmt="%.0f", fontsize=8, padding=3)
                             for missing in set(versions) - set(scale_rows["version"]):
                                 ax.text(positions_by_version[missing] + offset, y_max * 0.01,
                                         "N/A", ha="center", fontsize=8)
